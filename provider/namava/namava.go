@@ -1,0 +1,373 @@
+package namava
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/url"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/kzeedev/metanfo"
+)
+
+const (
+	defaultBaseURL      = "https://www.namava.ir/api"
+	defaultImageBaseURL = "https://static.namava.ir"
+	defaultUserAgent    = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+)
+
+var (
+	urlPattern    = regexp.MustCompile(`namava\.ir/(movie|series)/(\d+)`)
+	prefixPattern = regexp.MustCompile(`^namava:(\d+)$`)
+)
+
+type Option func(*Provider)
+
+type Provider struct {
+	baseURL      string
+	imageBaseURL string
+	userAgent    string
+	httpClient   *http.Client
+}
+
+func New(opts ...Option) *Provider {
+	p := &Provider{
+		baseURL:      defaultBaseURL,
+		imageBaseURL: defaultImageBaseURL,
+		userAgent:    defaultUserAgent,
+		httpClient: &http.Client{
+			Timeout: 15 * time.Second,
+		},
+	}
+	for _, opt := range opts {
+		opt(p)
+	}
+	return p
+}
+
+func WithHTTPClient(hc *http.Client) Option {
+	return func(p *Provider) {
+		if hc != nil {
+			p.httpClient = hc
+		}
+	}
+}
+
+func WithBaseURL(u string) Option {
+	return func(p *Provider) {
+		if trimmed := strings.TrimSpace(u); trimmed != "" {
+			p.baseURL = strings.TrimRight(trimmed, "/")
+		}
+	}
+}
+
+func WithImageBaseURL(u string) Option {
+	return func(p *Provider) {
+		if trimmed := strings.TrimSpace(u); trimmed != "" {
+			p.imageBaseURL = strings.TrimRight(trimmed, "/")
+		}
+	}
+}
+
+func WithUserAgent(ua string) Option {
+	return func(p *Provider) {
+		if trimmed := strings.TrimSpace(ua); trimmed != "" {
+			p.userAgent = trimmed
+		}
+	}
+}
+
+func (p *Provider) Name() string {
+	return "namava"
+}
+
+func (p *Provider) CanHandleID(id string) bool {
+	numID, _ := extractID(id)
+	return numID != ""
+}
+
+func (p *Provider) Fetch(ctx context.Context, id string, mediaType metanfo.MediaType) (*metanfo.Media, error) {
+	numID, hintType := extractID(id)
+	if numID == "" {
+		return nil, metanfo.ErrUnsupportedID
+	}
+
+	resolvedType := mediaType
+	if resolvedType == "" {
+		resolvedType = hintType
+	}
+
+	if resolvedType == metanfo.MediaTypeTVShow {
+		return p.fetchByEndpoint(ctx, numID, "single-series", metanfo.MediaTypeTVShow)
+	}
+
+	media, err := p.fetchByEndpoint(ctx, numID, "single-movie", metanfo.MediaTypeMovie)
+	if err == nil {
+		return media, nil
+	}
+
+	if resolvedType == "" {
+		return p.fetchByEndpoint(ctx, numID, "single-series", metanfo.MediaTypeTVShow)
+	}
+
+	return nil, err
+}
+
+func (p *Provider) fetchByEndpoint(ctx context.Context, id, kind string, mType metanfo.MediaType) (*metanfo.Media, error) {
+	endpoint := fmt.Sprintf("%s/v2.0/medias/%s/%s", p.baseURL, url.PathEscape(id), kind)
+
+	var raw detailEnvelope
+	if err := p.get(ctx, endpoint, &raw); err != nil {
+		return nil, err
+	}
+
+	if !raw.Succeeded || raw.Result.ID == 0 {
+		return nil, metanfo.ErrNotFound
+	}
+
+	r := raw.Result
+	ids := map[string]string{
+		"namava": strconv.Itoa(r.ID),
+	}
+	if imdbID := strings.TrimSpace(r.IMDbID); imdbID != "" {
+		ids["imdb"] = imdbID
+	}
+
+	rating, _ := strconv.ParseFloat(strings.TrimSpace(r.IMDb), 64)
+
+	var directors []string
+	var actors []metanfo.Actor
+	for _, c := range r.Casts {
+		name := strings.TrimSpace(c.CastName)
+		if name == "" {
+			continue
+		}
+		switch strings.ToLower(strings.TrimSpace(c.CastRole)) {
+		case "director":
+			directors = append(directors, name)
+		case "actor":
+			actors = append(actors, metanfo.Actor{
+				Name:  name,
+				Thumb: p.resolveImage(c.CastImageURL),
+			})
+		}
+	}
+
+	return &metanfo.Media{
+		IDs:           ids,
+		Type:          mType,
+		Title:         strings.TrimSpace(r.Caption),
+		OriginalTitle: strings.TrimSpace(r.OriginalName),
+		Year:          r.Year,
+		Plot:          strings.TrimSpace(firstNonEmpty(r.About, r.Story)),
+		Rating:        rating,
+		Runtime:       r.MediaDuration,
+		Genres:        extractCategoryNames(r.Categories),
+		Countries:     extractCountryNames(r.CountryProducers),
+		Directors:     directors,
+		Actors:        actors,
+		Artworks: metanfo.Artworks{
+			Poster:    p.resolveImage(r.ImageURL),
+			Fanart:    p.resolveImage(firstNonEmpty(r.CoverLandscape, r.CoverPortrait)),
+			ClearLogo: p.resolveImage(r.LogoImageURL),
+		},
+	}, nil
+}
+
+func (p *Provider) Search(ctx context.Context, query string, mediaType metanfo.MediaType) ([]metanfo.SearchResult, error) {
+	searchType := "all"
+	switch mediaType {
+	case metanfo.MediaTypeMovie:
+		searchType = "movie"
+	case metanfo.MediaTypeTVShow:
+		searchType = "series"
+	}
+
+	params := url.Values{}
+	params.Set("type", searchType)
+	params.Set("count", "20")
+	params.Set("page", "1")
+	params.Set("query", query)
+
+	endpoint := fmt.Sprintf("%s/v3.0/search/advance?%s", p.baseURL, params.Encode())
+
+	var raw searchEnvelope
+	if err := p.get(ctx, endpoint, &raw); err != nil {
+		return nil, err
+	}
+
+	if !raw.Succeeded {
+		return nil, nil
+	}
+
+	var results []metanfo.SearchResult
+	for _, block := range raw.Result.ResultItems {
+		for _, item := range block.Groups.Media.Items {
+			itemType := mapType(item.Type)
+			if mediaType != "" && itemType != mediaType {
+				continue
+			}
+
+			results = append(results, metanfo.SearchResult{
+				ID:        "namava:" + strconv.Itoa(item.ID),
+				Title:     strings.TrimSpace(item.Name),
+				Year:      item.Year,
+				MediaType: itemType,
+				PosterURL: p.resolveImage(item.ImageURL),
+				Provider:  p.Name(),
+			})
+		}
+	}
+
+	return results, nil
+}
+
+func (p *Provider) get(ctx context.Context, endpoint string, out any) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return err
+	}
+
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("User-Agent", p.userAgent)
+
+	resp, err := p.httpClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode == http.StatusNotFound {
+		return metanfo.ErrNotFound
+	}
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("namava: unexpected status %d", resp.StatusCode)
+	}
+
+	return json.NewDecoder(resp.Body).Decode(out)
+}
+
+func (p *Provider) resolveImage(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	if strings.HasPrefix(raw, "http://") || strings.HasPrefix(raw, "https://") {
+		return raw
+	}
+	if !strings.HasPrefix(raw, "/") {
+		raw = "/" + raw
+	}
+	return p.imageBaseURL + raw
+}
+
+func extractID(raw string) (string, metanfo.MediaType) {
+	raw = strings.TrimSpace(raw)
+	if m := prefixPattern.FindStringSubmatch(strings.ToLower(raw)); len(m) == 2 {
+		return m[1], ""
+	}
+	if m := urlPattern.FindStringSubmatch(raw); len(m) == 3 {
+		if m[1] == "series" {
+			return m[2], metanfo.MediaTypeTVShow
+		}
+		return m[2], metanfo.MediaTypeMovie
+	}
+	return "", ""
+}
+
+func mapType(raw string) metanfo.MediaType {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "series", "purchasableseries":
+		return metanfo.MediaTypeTVShow
+	default:
+		return metanfo.MediaTypeMovie
+	}
+}
+
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if trimmed := strings.TrimSpace(v); trimmed != "" {
+			return trimmed
+		}
+	}
+	return ""
+}
+
+func extractCategoryNames(items []categoryItem) []string {
+	out := make([]string, 0, len(items))
+	for _, it := range items {
+		if name := strings.TrimSpace(it.CategoryName); name != "" {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
+func extractCountryNames(items []countryItem) []string {
+	out := make([]string, 0, len(items))
+	for _, it := range items {
+		if name := strings.TrimSpace(it.Name); name != "" {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
+type categoryItem struct {
+	CategoryName string `json:"categoryName"`
+}
+
+type countryItem struct {
+	Name string `json:"name"`
+}
+
+type castItem struct {
+	CastName     string `json:"castName"`
+	CastRole     string `json:"castRole"`
+	CastImageURL string `json:"castImageUrl"`
+}
+
+type detailEnvelope struct {
+	Succeeded bool `json:"succeeded"`
+	Result    struct {
+		ID               int            `json:"id"`
+		Caption          string         `json:"caption"`
+		OriginalName     string         `json:"originalName"`
+		About            string         `json:"about"`
+		Story            string         `json:"story"`
+		Year             int            `json:"year"`
+		MediaDuration    int            `json:"mediaDuration"`
+		IMDb             string         `json:"imdb"`
+		IMDbID           string         `json:"imdbId"`
+		ImageURL         string         `json:"imageUrl"`
+		CoverLandscape   string         `json:"coverLandscape"`
+		CoverPortrait    string         `json:"coverPortrait"`
+		LogoImageURL     string         `json:"logoImageUrl"`
+		Categories       []categoryItem `json:"categories"`
+		CountryProducers []countryItem  `json:"countryProducers"`
+		Casts            []castItem     `json:"casts"`
+	} `json:"result"`
+}
+
+type searchEnvelope struct {
+	Succeeded bool `json:"succeeded"`
+	Result    struct {
+		ResultItems []struct {
+			Groups struct {
+				Media struct {
+					Items []struct {
+						ID       int    `json:"id"`
+						Name     string `json:"name"`
+						Type     string `json:"type"`
+						Year     int    `json:"year"`
+						ImageURL string `json:"image_url"`
+					} `json:"items"`
+				} `json:"Media"`
+			} `json:"groups"`
+		} `json:"result_items"`
+	} `json:"result"`
+}

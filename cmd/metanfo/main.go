@@ -21,6 +21,7 @@ import (
 	"github.com/kzeedev/metanfo/provider/filmnet"
 	"github.com/kzeedev/metanfo/provider/imdb"
 	"github.com/kzeedev/metanfo/provider/namava"
+	"github.com/kzeedev/metanfo/provider/sheyda"
 	"github.com/kzeedev/metanfo/provider/tmdb"
 )
 
@@ -81,7 +82,7 @@ func bindCommonFlags(fs *flag.FlagSet, cfg *commonConfig) {
 	fs.StringVar(&cfg.tmdbKey, "tmdb-key", os.Getenv("TMDB_API_KEY"), "TMDB API key or v4 Bearer token (env: TMDB_API_KEY)")
 	fs.StringVar(&cfg.lang, "lang", "fa-IR", "primary language for TMDB")
 	fs.StringVar(&cfg.fallbackLang, "fallback-lang", "en-US", "fallback language when primary fields are empty")
-	fs.StringVar(&cfg.provider, "provider", "", "target a specific provider (tmdb, filimo, imdb)")
+	fs.StringVar(&cfg.provider, "provider", "", "target a specific provider (tmdb, imdb, filimo, namava, filmnet, sheyda)")
 	fs.StringVar(&cfg.mediaType, "type", "", "media type filter (movie, tvshow)")
 	fs.StringVar(&cfg.proxyURL, "proxy", "", "HTTP/SOCKS5 proxy URL")
 	fs.DurationVar(&cfg.timeout, "timeout", 20*time.Second, "HTTP request timeout")
@@ -113,6 +114,7 @@ func buildClient(cfg commonConfig) (*metanfo.Client, *http.Client, error) {
 		filimo.New(filimo.WithHTTPClient(hc)),
 		namava.New(namava.WithHTTPClient(hc)),
 		filmnet.New(filmnet.WithHTTPClient(hc)),
+		sheyda.New(sheyda.WithHTTPClient(hc)),
 	)
 
 	client := metanfo.New(

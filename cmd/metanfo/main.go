@@ -77,7 +77,7 @@ Usage:
 Examples:
   metanfo search -lang fa-IR "Inception"
   metanfo fetch -out ./Inception "tmdb:27205"
-  metanfo fetch -provider filimo -out ./movie "https://www.filimo.com/m/abcde"`)
+  metanfo fetch -provider filimo -out ./movie "https://www.filimo.com/n/abcde"`)
 }
 
 func bindCommonFlags(fs *flag.FlagSet, cfg *commonConfig) {

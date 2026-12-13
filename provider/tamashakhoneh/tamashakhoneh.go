@@ -148,16 +148,20 @@ func (p *Provider) fetchDetail(ctx context.Context, id string, mType metanfo.Med
 	ids := map[string]string{
 		"tamashakhoneh": strconv.Itoa(d.ID),
 	}
-	if imdbID := strings.TrimSpace(d.IMDbCode); imdbID != "" {
+	imdbID := strings.TrimSpace(d.IMDbCode)
+	if imdbID != "" {
 		ids["imdb"] = imdbID
 	}
 
-	rating := d.IMDbRank
-	if rating <= 0 {
+	var rating float64
+	if imdbID != "" && d.IMDbRank > 0 {
+		rating = d.IMDbRank
+	} else if d.EpizodRankFloat > 0 {
 		rating = d.EpizodRankFloat
-	}
-	if rating <= 0 {
+	} else if d.EpizodRank > 0 {
 		rating = d.EpizodRank
+	} else if d.IMDbRank > 0 {
+		rating = d.IMDbRank
 	}
 
 	votes := d.Like + d.Dislike

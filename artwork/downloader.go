@@ -19,26 +19,29 @@ import (
 )
 
 const (
-	defaultMaxBytes  int64 = 25 << 20 // 25 MB
-	defaultUserAgent       = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+	defaultMaxBytes        int64 = 25 << 20 // 25 MB
+	defaultUserAgent             = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+	actorsDirName                = ".actors"
+	maxConcurrentDownloads       = 5
 )
 
 // Option configures a Downloader created by New.
 type Option func(*Downloader)
 
-// Downloader fetches media artwork files concurrently with size limits and extension detection.
+// Downloader fetches media artwork and crew photo files concurrently with size limits and extension detection.
 type Downloader struct {
 	httpClient *http.Client
 	maxBytes   int64
 	userAgent  string
 }
 
-// Result holds the local file paths of artworks saved by Download or DownloadPrefixed.
+// Result holds the local file paths of artworks and actor/crew photos saved by Download or DownloadPrefixed.
 type Result struct {
 	Poster    string
 	Fanart    string
 	ClearLogo string
 	Banner    string
+	Actors    []string
 }
 
 // New creates a Downloader with default HTTP, size limit, and user-agent settings.
@@ -83,70 +86,132 @@ func WithUserAgent(ua string) Option {
 	}
 }
 
-// Download saves non-empty artworks into dir using standard filenames (poster, fanart, clearlogo, banner).
-func (d *Downloader) Download(ctx context.Context, dir string, art metanfo.Artworks) (*Result, error) {
-	return d.DownloadPrefixed(ctx, dir, "", art)
+// Download saves all available media artworks into dir and crew/actor photos into "<dir>/.actors".
+func (d *Downloader) Download(ctx context.Context, dir string, media *metanfo.Media) (*Result, error) {
+	return d.DownloadPrefixed(ctx, dir, "", media)
 }
 
-// DownloadPrefixed downloads all non-empty artworks concurrently into dir, optionally prefixing
-// each filename with "<prefix>-". Partial results are returned even if some downloads fail.
-func (d *Downloader) DownloadPrefixed(ctx context.Context, dir, prefix string, art metanfo.Artworks) (*Result, error) {
+// DownloadPrefixed downloads all available media artworks into dir (optionally prefixed with "<prefix>-")
+// and available crew/actor portrait photos into "<dir>/.actors". Partial results are returned even if some
+// downloads fail.
+func (d *Downloader) DownloadPrefixed(ctx context.Context, dir, prefix string, media *metanfo.Media) (*Result, error) {
+	if media == nil {
+		return &Result{}, nil
+	}
+
 	type job struct {
-		kind       string
+		label      string
+		dir        string
+		baseName   string
 		rawURL     string
 		defaultExt string
 		target     *string
 	}
 
-	res := &Result{}
-	jobs := []job{
-		{kind: "poster", rawURL: art.Poster, defaultExt: ".jpg", target: &res.Poster},
-		{kind: "fanart", rawURL: art.Fanart, defaultExt: ".jpg", target: &res.Fanart},
-		{kind: "clearlogo", rawURL: art.ClearLogo, defaultExt: ".png", target: &res.ClearLogo},
-		{kind: "banner", rawURL: art.Banner, defaultExt: ".jpg", target: &res.Banner},
+	res := &Result{
+		Actors: make([]string, len(media.Actors)),
 	}
 
-	hasWork := false
-	for _, j := range jobs {
-		if strings.TrimSpace(j.rawURL) != "" {
-			hasWork = true
-			break
+	var (
+		jobs          []job
+		needDir       bool
+		needActorsDir bool
+	)
+
+	addArtworkJob := func(kind, rawURL, defaultExt string, target *string) {
+		rawURL = strings.TrimSpace(rawURL)
+		if rawURL == "" {
+			return
 		}
+		baseName := kind
+		if prefix != "" {
+			baseName = prefix + "-" + kind
+		}
+		needDir = true
+		jobs = append(jobs, job{
+			label:      kind,
+			dir:        dir,
+			baseName:   baseName,
+			rawURL:     rawURL,
+			defaultExt: defaultExt,
+			target:     target,
+		})
 	}
-	if !hasWork {
+
+	addArtworkJob("poster", media.Artworks.Poster, ".jpg", &res.Poster)
+	addArtworkJob("fanart", media.Artworks.Fanart, ".jpg", &res.Fanart)
+	addArtworkJob("clearlogo", media.Artworks.ClearLogo, ".png", &res.ClearLogo)
+	addArtworkJob("banner", media.Artworks.Banner, ".jpg", &res.Banner)
+
+	actorsDir := filepath.Join(dir, actorsDirName)
+	usedNames := make(map[string]int, len(media.Actors))
+	for i, a := range media.Actors {
+		thumbURL := strings.TrimSpace(a.Thumb)
+		if thumbURL == "" {
+			continue
+		}
+		base := sanitizeFilename(a.Name)
+		if base == "" {
+			base = fmt.Sprintf("actor_%d", i+1)
+		}
+		key := strings.ToLower(base)
+		usedNames[key]++
+		if usedNames[key] > 1 {
+			base = fmt.Sprintf("%s_%d", base, usedNames[key])
+		}
+		needActorsDir = true
+		jobs = append(jobs, job{
+			label:      fmt.Sprintf("actor %q", a.Name),
+			dir:        actorsDir,
+			baseName:   base,
+			rawURL:     thumbURL,
+			defaultExt: ".jpg",
+			target:     &res.Actors[i],
+		})
+	}
+
+	if len(jobs) == 0 {
 		return res, nil
 	}
 
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return nil, fmt.Errorf("artwork: create dir: %w", err)
+	if needDir {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return res, fmt.Errorf("artwork: create dir: %w", err)
+		}
+	}
+	if needActorsDir {
+		if err := os.MkdirAll(actorsDir, 0o755); err != nil {
+			return res, fmt.Errorf("artwork: create actors dir: %w", err)
+		}
 	}
 
 	var (
 		wg   sync.WaitGroup
 		mu   sync.Mutex
 		errs []error
+		sem  = make(chan struct{}, maxConcurrentDownloads)
 	)
 
 	for _, j := range jobs {
-		if strings.TrimSpace(j.rawURL) == "" {
-			continue
-		}
-
 		wg.Add(1)
 		go func(j job) {
 			defer wg.Done()
 
-			baseName := j.kind
-			if prefix != "" {
-				baseName = prefix + "-" + j.kind
+			select {
+			case sem <- struct{}{}:
+				defer func() { <-sem }()
+			case <-ctx.Done():
+				mu.Lock()
+				errs = append(errs, fmt.Errorf("artwork: %s: %w", j.label, ctx.Err()))
+				mu.Unlock()
+				return
 			}
 
-			savedPath, err := d.fetchFile(ctx, dir, baseName, j.rawURL, j.defaultExt)
+			savedPath, err := d.fetchFile(ctx, j.dir, j.baseName, j.rawURL, j.defaultExt)
 			mu.Lock()
 			defer mu.Unlock()
-
 			if err != nil {
-				errs = append(errs, fmt.Errorf("artwork: %s: %w", j.kind, err))
+				errs = append(errs, fmt.Errorf("artwork: %s: %w", j.label, err))
 				return
 			}
 			*j.target = savedPath
@@ -159,6 +224,31 @@ func (d *Downloader) DownloadPrefixed(ctx context.Context, dir, prefix string, a
 		return res, errors.Join(errs...)
 	}
 	return res, nil
+}
+
+func sanitizeFilename(name string) string {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return ""
+	}
+	var b strings.Builder
+	b.Grow(len(name))
+	lastUnderscore := false
+	for _, r := range name {
+		switch {
+		case r == ' ' || r == '\t' || r == '\n' || r == '\r':
+			if !lastUnderscore {
+				b.WriteByte('_')
+				lastUnderscore = true
+			}
+		case r < 32 || strings.ContainsRune(`<>:"/\|?*`, r):
+			continue
+		default:
+			b.WriteRune(r)
+			lastUnderscore = false
+		}
+	}
+	return strings.Trim(b.String(), "._")
 }
 
 func (d *Downloader) fetchFile(ctx context.Context, dir, baseName, rawURL, defaultExt string) (string, error) {

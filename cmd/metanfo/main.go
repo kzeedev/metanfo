@@ -260,12 +260,22 @@ func runFetch(ctx context.Context, args []string) error {
 	fmt.Printf("Title: %s (%d) [%s]\n", media.Title, media.Year, media.Type)
 
 	dl := artwork.New(artwork.WithHTTPClient(hc))
-	res, dlErr := dl.DownloadPrefixed(ctx, outDir, prefix, media.Artworks)
+	res, dlErr := dl.DownloadPrefixed(ctx, outDir, prefix, media)
 	if res != nil {
 		printSavedArtwork("Poster", res.Poster)
 		printSavedArtwork("Fanart", res.Fanart)
 		printSavedArtwork("ClearLogo", res.ClearLogo)
 		printSavedArtwork("Banner", res.Banner)
+
+		savedActors := 0
+		for _, p := range res.Actors {
+			if p != "" {
+				savedActors++
+			}
+		}
+		if savedActors > 0 {
+			fmt.Printf("Saved %d crew photos: %s\n", savedActors, filepath.Join(outDir, ".actors"))
+		}
 	}
 	if dlErr != nil {
 		fmt.Fprintf(os.Stderr, "warning: some artworks failed to download: %v\n", dlErr)
@@ -283,7 +293,7 @@ func runFetch(ctx context.Context, args []string) error {
 			}
 		}
 		nfoPath := filepath.Join(outDir, fileName)
-		media.Artworks = localArtworks(filepath.Dir(nfoPath), res)
+		applyLocalMediaPaths(filepath.Dir(nfoPath), media, res)
 		if err := nfo.WriteFile(nfoPath, media); err != nil {
 			return fmt.Errorf("write nfo: %w", err)
 		}
@@ -293,16 +303,28 @@ func runFetch(ctx context.Context, args []string) error {
 	return nil
 }
 
-// localArtworks converts downloaded artwork paths into paths relative to nfoDir for NFO embedding.
-func localArtworks(nfoDir string, res *artwork.Result) metanfo.Artworks {
+// applyLocalMediaPaths replaces media artwork and actor thumb URLs with local paths relative to nfoDir.
+func applyLocalMediaPaths(nfoDir string, media *metanfo.Media, res *artwork.Result) {
 	if res == nil {
-		return metanfo.Artworks{}
+		media.Artworks = metanfo.Artworks{}
+		for i := range media.Actors {
+			media.Actors[i].Thumb = ""
+		}
+		return
 	}
-	return metanfo.Artworks{
+
+	media.Artworks = metanfo.Artworks{
 		Poster:    localArtworkPath(nfoDir, res.Poster),
 		Fanart:    localArtworkPath(nfoDir, res.Fanart),
 		ClearLogo: localArtworkPath(nfoDir, res.ClearLogo),
 		Banner:    localArtworkPath(nfoDir, res.Banner),
+	}
+	for i := range media.Actors {
+		if i < len(res.Actors) {
+			media.Actors[i].Thumb = localArtworkPath(nfoDir, res.Actors[i])
+		} else {
+			media.Actors[i].Thumb = ""
+		}
 	}
 }
 

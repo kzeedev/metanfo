@@ -117,4 +117,3 @@ func TestDownloadMaxBytesEnforced(t *testing.T) {
 		t.Errorf("expected Poster path to be empty on size limit error, got %q", res.Poster)
 	}
 }
-

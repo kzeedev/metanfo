@@ -17,13 +17,17 @@ import (
 	"github.com/kzeedev/metanfo"
 )
 
-const defaultMaxBytes int64 = 25 << 20 // 25 MB
+const (
+	defaultMaxBytes  int64 = 25 << 20 // 25 MB
+	defaultUserAgent       = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+)
 
 type Option func(*Downloader)
 
 type Downloader struct {
 	httpClient *http.Client
 	maxBytes   int64
+	userAgent  string
 }
 
 type Result struct {
@@ -38,7 +42,8 @@ func New(opts ...Option) *Downloader {
 		httpClient: &http.Client{
 			Timeout: 30 * time.Second,
 		},
-		maxBytes: defaultMaxBytes,
+		maxBytes:  defaultMaxBytes,
+		userAgent: defaultUserAgent,
 	}
 	for _, opt := range opts {
 		opt(d)
@@ -62,15 +67,19 @@ func WithMaxBytes(n int64) Option {
 	}
 }
 
+func WithUserAgent(ua string) Option {
+	return func(d *Downloader) {
+		if trimmed := strings.TrimSpace(ua); trimmed != "" {
+			d.userAgent = trimmed
+		}
+	}
+}
+
 func (d *Downloader) Download(ctx context.Context, dir string, art metanfo.Artworks) (*Result, error) {
 	return d.DownloadPrefixed(ctx, dir, "", art)
 }
 
 func (d *Downloader) DownloadPrefixed(ctx context.Context, dir, prefix string, art metanfo.Artworks) (*Result, error) {
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return nil, fmt.Errorf("artwork: create dir: %w", err)
-	}
-
 	type job struct {
 		kind       string
 		rawURL     string
@@ -84,6 +93,21 @@ func (d *Downloader) DownloadPrefixed(ctx context.Context, dir, prefix string, a
 		{kind: "fanart", rawURL: art.Fanart, defaultExt: ".jpg", target: &res.Fanart},
 		{kind: "clearlogo", rawURL: art.ClearLogo, defaultExt: ".png", target: &res.ClearLogo},
 		{kind: "banner", rawURL: art.Banner, defaultExt: ".jpg", target: &res.Banner},
+	}
+
+	hasWork := false
+	for _, j := range jobs {
+		if strings.TrimSpace(j.rawURL) != "" {
+			hasWork = true
+			break
+		}
+	}
+	if !hasWork {
+		return res, nil
+	}
+
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return nil, fmt.Errorf("artwork: create dir: %w", err)
 	}
 
 	var (
@@ -131,6 +155,9 @@ func (d *Downloader) fetchFile(ctx context.Context, dir, baseName, rawURL, defau
 	if err != nil {
 		return "", err
 	}
+	if d.userAgent != "" {
+		req.Header.Set("User-Agent", d.userAgent)
+	}
 
 	resp, err := d.httpClient.Do(req)
 	if err != nil {
@@ -150,12 +177,16 @@ func (d *Downloader) fetchFile(ctx context.Context, dir, baseName, rawURL, defau
 		return "", err
 	}
 
-	_, copyErr := io.Copy(f, io.LimitReader(resp.Body, d.maxBytes))
+	n, copyErr := io.Copy(f, io.LimitReader(resp.Body, d.maxBytes+1))
 	closeErr := f.Close()
 
 	if copyErr != nil {
 		_ = os.Remove(dst)
 		return "", copyErr
+	}
+	if n > d.maxBytes {
+		_ = os.Remove(dst)
+		return "", fmt.Errorf("file exceeds max size of %d bytes", d.maxBytes)
 	}
 	if closeErr != nil {
 		_ = os.Remove(dst)

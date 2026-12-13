@@ -42,6 +42,7 @@ checksum:
 
 changelog:
   sort: asc
+  format: "{{ .Message }}"
   filters:
     exclude:
       - "^docs:"

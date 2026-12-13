@@ -59,7 +59,7 @@ func (p *Provider) Fetch(ctx context.Context, id string, mediaType metanfo.Media
 		return nil, metanfo.ErrUnsupportedID
 	}
 
-	t, err := imdbapi.NewTitle(p.httpClient, cleanID)
+	t, err := imdbapi.NewTitle(p.clientWithContext(ctx), cleanID)
 	if err != nil {
 		if errors.Is(err, imdbapi.ErrInvalidID) {
 			return nil, metanfo.ErrUnsupportedID
@@ -100,7 +100,7 @@ func (p *Provider) Search(ctx context.Context, query string, mediaType metanfo.M
 		return nil, err
 	}
 
-	titles, err := imdbapi.SearchTitle(p.httpClient, query)
+	titles, err := imdbapi.SearchTitle(p.clientWithContext(ctx), query)
 	if err != nil {
 		return nil, err
 	}
@@ -123,6 +123,28 @@ func (p *Provider) Search(ctx context.Context, query string, mediaType metanfo.M
 	}
 
 	return results, nil
+}
+
+func (p *Provider) clientWithContext(ctx context.Context) *http.Client {
+	hc := *p.httpClient
+	hc.Transport = &contextRoundTripper{
+		ctx:  ctx,
+		base: hc.Transport,
+	}
+	return &hc
+}
+
+type contextRoundTripper struct {
+	ctx  context.Context
+	base http.RoundTripper
+}
+
+func (rt *contextRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
+	base := rt.base
+	if base == nil {
+		base = http.DefaultTransport
+	}
+	return base.RoundTrip(req.Clone(rt.ctx))
 }
 
 func extractID(raw string) string {

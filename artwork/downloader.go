@@ -1,3 +1,4 @@
+// Package artwork downloads poster, fanart, clearlogo, and banner images for media items.
 package artwork
 
 import (
@@ -22,14 +23,17 @@ const (
 	defaultUserAgent       = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 )
 
+// Option configures a Downloader created by New.
 type Option func(*Downloader)
 
+// Downloader fetches media artwork files concurrently with size limits and extension detection.
 type Downloader struct {
 	httpClient *http.Client
 	maxBytes   int64
 	userAgent  string
 }
 
+// Result holds the local file paths of artworks saved by Download or DownloadPrefixed.
 type Result struct {
 	Poster    string
 	Fanart    string
@@ -37,6 +41,7 @@ type Result struct {
 	Banner    string
 }
 
+// New creates a Downloader with default HTTP, size limit, and user-agent settings.
 func New(opts ...Option) *Downloader {
 	d := &Downloader{
 		httpClient: &http.Client{
@@ -51,6 +56,7 @@ func New(opts ...Option) *Downloader {
 	return d
 }
 
+// WithHTTPClient sets the HTTP client used to download artwork files.
 func WithHTTPClient(hc *http.Client) Option {
 	return func(d *Downloader) {
 		if hc != nil {
@@ -59,6 +65,7 @@ func WithHTTPClient(hc *http.Client) Option {
 	}
 }
 
+// WithMaxBytes sets the maximum allowed size in bytes per downloaded artwork file.
 func WithMaxBytes(n int64) Option {
 	return func(d *Downloader) {
 		if n > 0 {
@@ -67,6 +74,7 @@ func WithMaxBytes(n int64) Option {
 	}
 }
 
+// WithUserAgent sets the User-Agent header sent with artwork download requests.
 func WithUserAgent(ua string) Option {
 	return func(d *Downloader) {
 		if trimmed := strings.TrimSpace(ua); trimmed != "" {
@@ -75,10 +83,13 @@ func WithUserAgent(ua string) Option {
 	}
 }
 
+// Download saves non-empty artworks into dir using standard filenames (poster, fanart, clearlogo, banner).
 func (d *Downloader) Download(ctx context.Context, dir string, art metanfo.Artworks) (*Result, error) {
 	return d.DownloadPrefixed(ctx, dir, "", art)
 }
 
+// DownloadPrefixed downloads all non-empty artworks concurrently into dir, optionally prefixing
+// each filename with "<prefix>-". Partial results are returned even if some downloads fail.
 func (d *Downloader) DownloadPrefixed(ctx context.Context, dir, prefix string, art metanfo.Artworks) (*Result, error) {
 	type job struct {
 		kind       string

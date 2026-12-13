@@ -1,3 +1,4 @@
+// Package imdb implements a metanfo.Provider backed by IMDb title pages and search.
 package imdb
 
 import (
@@ -15,12 +16,15 @@ import (
 
 var idPattern = regexp.MustCompile(`tt\d{7,9}`)
 
+// Option configures an IMDb Provider created by New.
 type Option func(*Provider)
 
+// Provider fetches movie and TV show metadata from IMDb.
 type Provider struct {
 	httpClient *http.Client
 }
 
+// New creates an IMDb Provider with default HTTP settings and applies any provided Options.
 func New(opts ...Option) *Provider {
 	p := &Provider{
 		httpClient: &http.Client{
@@ -33,6 +37,7 @@ func New(opts ...Option) *Provider {
 	return p
 }
 
+// WithHTTPClient sets the HTTP client used for IMDb requests.
 func WithHTTPClient(hc *http.Client) Option {
 	return func(p *Provider) {
 		if hc != nil {
@@ -41,14 +46,17 @@ func WithHTTPClient(hc *http.Client) Option {
 	}
 }
 
+// Name returns the provider identifier ("imdb").
 func (p *Provider) Name() string {
 	return "imdb"
 }
 
+// CanHandleID reports whether id contains an IMDb title ID (e.g. "tt0133093" or an imdb.com URL).
 func (p *Provider) CanHandleID(id string) bool {
 	return extractID(id) != ""
 }
 
+// Fetch retrieves metadata for an IMDb title ID or URL.
 func (p *Provider) Fetch(ctx context.Context, id string, mediaType metanfo.MediaType) (*metanfo.Media, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -95,6 +103,7 @@ func (p *Provider) Fetch(ctx context.Context, id string, mediaType metanfo.Media
 	}, nil
 }
 
+// Search queries IMDb for titles matching query, optionally filtered by mediaType.
 func (p *Provider) Search(ctx context.Context, query string, mediaType metanfo.MediaType) ([]metanfo.SearchResult, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err

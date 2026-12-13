@@ -6,6 +6,7 @@ import (
 	"github.com/kzeedev/metanfo"
 )
 
+// Movie is the XML document structure for a Kodi/Jellyfin movie.nfo file.
 type Movie struct {
 	XMLName       xml.Name   `xml:"movie"`
 	Title         string     `xml:"title"`
@@ -23,6 +24,7 @@ type Movie struct {
 	Fanart        *Fanart    `xml:"fanart,omitempty"`
 }
 
+// FromMovie converts a metanfo.Media movie into an NFO Movie document.
 func FromMovie(m *metanfo.Media) *Movie {
 	return &Movie{
 		Title:         m.Title,

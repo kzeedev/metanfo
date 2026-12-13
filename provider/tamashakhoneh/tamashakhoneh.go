@@ -1,3 +1,5 @@
+// Package tamashakhoneh implements a metanfo.Provider for Tamashakhoneh,
+// supporting both tmk.ir (default) and tamashakhoneh.ir domains.
 package tamashakhoneh
 
 import (
@@ -16,7 +18,9 @@ import (
 )
 
 const (
-	DomainTMK           = "tmk.ir"
+	// DomainTMK is the default Tamashakhoneh domain.
+	DomainTMK = "tmk.ir"
+	// DomainTamashakhoneh is the legacy Tamashakhoneh domain.
 	DomainTamashakhoneh = "tamashakhoneh.ir"
 
 	defaultBaseURL    = "https://api." + DomainTMK
@@ -29,8 +33,10 @@ var (
 	prefixPattern = regexp.MustCompile(`(?i)^(?:tamashakhoneh|tmk):(\d+)$`)
 )
 
+// Option configures a Tamashakhoneh Provider created by New.
 type Option func(*Provider)
 
+// Provider fetches movie and series metadata from Tamashakhoneh (tmk.ir / tamashakhoneh.ir).
 type Provider struct {
 	baseURL    string
 	userAgent  string
@@ -41,6 +47,7 @@ type Provider struct {
 	countries map[string]string
 }
 
+// New creates a Tamashakhoneh Provider defaulting to the tmk.ir API domain.
 func New(opts ...Option) *Provider {
 	p := &Provider{
 		baseURL:   defaultBaseURL,
@@ -55,6 +62,7 @@ func New(opts ...Option) *Provider {
 	return p
 }
 
+// WithHTTPClient sets the HTTP client used for Tamashakhoneh API requests.
 func WithHTTPClient(hc *http.Client) Option {
 	return func(p *Provider) {
 		if hc != nil {
@@ -63,6 +71,7 @@ func WithHTTPClient(hc *http.Client) Option {
 	}
 }
 
+// WithBaseURL overrides the Tamashakhoneh API base URL directly.
 func WithBaseURL(u string) Option {
 	return func(p *Provider) {
 		if trimmed := strings.TrimSpace(u); trimmed != "" {
@@ -71,6 +80,7 @@ func WithBaseURL(u string) Option {
 	}
 }
 
+// WithDomain selects either DomainTMK ("tmk.ir") or DomainTamashakhoneh ("tamashakhoneh.ir") as the API host.
 func WithDomain(domain string) Option {
 	return func(p *Provider) {
 		d := normalizeDomain(domain)
@@ -80,6 +90,7 @@ func WithDomain(domain string) Option {
 	}
 }
 
+// WithUserAgent sets the User-Agent header sent with Tamashakhoneh requests.
 func WithUserAgent(ua string) Option {
 	return func(p *Provider) {
 		if trimmed := strings.TrimSpace(ua); trimmed != "" {
@@ -88,15 +99,18 @@ func WithUserAgent(ua string) Option {
 	}
 }
 
+// Name returns the provider identifier ("tamashakhoneh").
 func (p *Provider) Name() string {
 	return "tamashakhoneh"
 }
 
+// CanHandleID reports whether id is a "tamashakhoneh:<id>" / "tmk:<id>" ID or a tmk.ir / tamashakhoneh.ir URL.
 func (p *Provider) CanHandleID(id string) bool {
 	numID, _ := extractID(id)
 	return numID != ""
 }
 
+// Fetch retrieves movie or series metadata from Tamashakhoneh by numeric ID or URL.
 func (p *Provider) Fetch(ctx context.Context, id string, mediaType metanfo.MediaType) (*metanfo.Media, error) {
 	numID, hintType := extractID(id)
 	if numID == "" {
@@ -191,6 +205,7 @@ func (p *Provider) fetchDetail(ctx context.Context, id string, mType metanfo.Med
 	}, nil
 }
 
+// Search queries Tamashakhoneh for movies and series matching query.
 func (p *Provider) Search(ctx context.Context, query string, mediaType metanfo.MediaType) ([]metanfo.SearchResult, error) {
 	params := url.Values{}
 	params.Set("text", query)

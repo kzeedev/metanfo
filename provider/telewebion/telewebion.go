@@ -1,3 +1,4 @@
+// Package telewebion implements a metanfo.Provider backed by the Telewebion VOD gateway API.
 package telewebion
 
 import (
@@ -23,6 +24,7 @@ const (
 )
 
 var (
+	// ErrSearchDisabled is returned by Search because Telewebion's search API is not enabled.
 	ErrSearchDisabled = errors.New("telewebion: search is currently disabled")
 
 	prefixPattern = regexp.MustCompile(`^telewebion:(0x[0-9a-fA-F]+)$`)
@@ -30,8 +32,10 @@ var (
 	hexIDPattern  = regexp.MustCompile(`^0x[0-9a-fA-F]+$`)
 )
 
+// Option configures a Telewebion Provider created by New.
 type Option func(*Provider)
 
+// Provider fetches VOD movie and series metadata from Telewebion.
 type Provider struct {
 	baseURL      string
 	imageBaseURL string
@@ -40,6 +44,7 @@ type Provider struct {
 	httpClient   *http.Client
 }
 
+// New creates a Telewebion Provider with default API, CDN, and HTTP settings.
 func New(opts ...Option) *Provider {
 	p := &Provider{
 		baseURL:      defaultBaseURL,
@@ -56,6 +61,7 @@ func New(opts ...Option) *Provider {
 	return p
 }
 
+// WithHTTPClient sets the HTTP client used for Telewebion API requests.
 func WithHTTPClient(hc *http.Client) Option {
 	return func(p *Provider) {
 		if hc != nil {
@@ -64,6 +70,7 @@ func WithHTTPClient(hc *http.Client) Option {
 	}
 }
 
+// WithBaseURL overrides the Telewebion VOD API base URL.
 func WithBaseURL(u string) Option {
 	return func(p *Provider) {
 		if trimmed := strings.TrimSpace(u); trimmed != "" {
@@ -72,6 +79,7 @@ func WithBaseURL(u string) Option {
 	}
 }
 
+// WithImageBaseURL overrides the base URL used to resolve Telewebion VOD banner image IDs.
 func WithImageBaseURL(u string) Option {
 	return func(p *Provider) {
 		if trimmed := strings.TrimSpace(u); trimmed != "" {
@@ -80,6 +88,7 @@ func WithImageBaseURL(u string) Option {
 	}
 }
 
+// WithLegacyCDNURL overrides the CDN base URL used to resolve root-relative image paths.
 func WithLegacyCDNURL(u string) Option {
 	return func(p *Provider) {
 		if trimmed := strings.TrimSpace(u); trimmed != "" {
@@ -88,6 +97,7 @@ func WithLegacyCDNURL(u string) Option {
 	}
 }
 
+// WithUserAgent sets the User-Agent header sent with Telewebion requests.
 func WithUserAgent(ua string) Option {
 	return func(p *Provider) {
 		if trimmed := strings.TrimSpace(ua); trimmed != "" {
@@ -96,14 +106,17 @@ func WithUserAgent(ua string) Option {
 	}
 }
 
+// Name returns the provider identifier ("telewebion").
 func (p *Provider) Name() string {
 	return "telewebion"
 }
 
+// CanHandleID reports whether id is a "telewebion:0x..." ID, a bare hex content ID, or a telewebion URL.
 func (p *Provider) CanHandleID(id string) bool {
 	return extractID(id) != ""
 }
 
+// Fetch retrieves VOD metadata from Telewebion by hex content ID or URL.
 func (p *Provider) Fetch(ctx context.Context, id string, mediaType metanfo.MediaType) (*metanfo.Media, error) {
 	contentID := extractID(id)
 	if contentID == "" {
@@ -175,6 +188,7 @@ func (p *Provider) Fetch(ctx context.Context, id string, mediaType metanfo.Media
 	}, nil
 }
 
+// Search always returns ErrSearchDisabled because Telewebion search is currently unavailable.
 func (p *Provider) Search(_ context.Context, _ string, _ metanfo.MediaType) ([]metanfo.SearchResult, error) {
 	return nil, ErrSearchDisabled
 }

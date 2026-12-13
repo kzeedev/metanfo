@@ -1,3 +1,4 @@
+// Package filimo implements a metanfo.Provider backed by the Filimo REST API.
 package filimo
 
 import (
@@ -24,14 +25,17 @@ var (
 	prefixPattern = regexp.MustCompile(`^filimo:([a-zA-Z0-9]+)$`)
 )
 
+// Option configures a Filimo Provider created by New.
 type Option func(*Provider)
 
+// Provider fetches movie and series metadata from Filimo.
 type Provider struct {
 	baseURL    string
 	userAgent  string
 	httpClient *http.Client
 }
 
+// New creates a Filimo Provider with default API base URL and HTTP settings.
 func New(opts ...Option) *Provider {
 	p := &Provider{
 		baseURL:   defaultBaseURL,
@@ -46,6 +50,7 @@ func New(opts ...Option) *Provider {
 	return p
 }
 
+// WithHTTPClient sets the HTTP client used for Filimo API requests.
 func WithHTTPClient(hc *http.Client) Option {
 	return func(p *Provider) {
 		if hc != nil {
@@ -54,6 +59,7 @@ func WithHTTPClient(hc *http.Client) Option {
 	}
 }
 
+// WithBaseURL overrides the Filimo API base URL.
 func WithBaseURL(u string) Option {
 	return func(p *Provider) {
 		if trimmed := strings.TrimSpace(u); trimmed != "" {
@@ -62,6 +68,7 @@ func WithBaseURL(u string) Option {
 	}
 }
 
+// WithUserAgent sets the User-Agent header sent with Filimo requests.
 func WithUserAgent(ua string) Option {
 	return func(p *Provider) {
 		if trimmed := strings.TrimSpace(ua); trimmed != "" {
@@ -70,14 +77,17 @@ func WithUserAgent(ua string) Option {
 	}
 }
 
+// Name returns the provider identifier ("filimo").
 func (p *Provider) Name() string {
 	return "filimo"
 }
 
+// CanHandleID reports whether id is a "filimo:<uid>" ID or a filimo.com/n/<uid> URL.
 func (p *Provider) CanHandleID(id string) bool {
 	return extractUID(id) != ""
 }
 
+// Fetch retrieves movie or series metadata from Filimo by UID or URL.
 func (p *Provider) Fetch(ctx context.Context, id string, mediaType metanfo.MediaType) (*metanfo.Media, error) {
 	uid := extractUID(id)
 	if uid == "" {
@@ -145,6 +155,7 @@ func (p *Provider) Fetch(ctx context.Context, id string, mediaType metanfo.Media
 	}, nil
 }
 
+// Search queries Filimo for titles matching query, optionally filtered by mediaType.
 func (p *Provider) Search(ctx context.Context, query string, mediaType metanfo.MediaType) ([]metanfo.SearchResult, error) {
 	endpoint := fmt.Sprintf("%s/movie/movie/list/tagid/1000300/text/%s/sug/on", p.baseURL, url.PathEscape(query))
 

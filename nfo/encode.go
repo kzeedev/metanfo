@@ -1,3 +1,4 @@
+// Package nfo encodes metanfo.Media values into Kodi/Jellyfin-compatible XML NFO files.
 package nfo
 
 import (
@@ -13,16 +14,19 @@ import (
 
 const xmlHeader = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` + "\n"
 
+// UniqueID represents a provider-scoped identifier element in an NFO file.
 type UniqueID struct {
 	Type    string `xml:"type,attr"`
 	Default bool   `xml:"default,attr,omitempty"`
 	Value   string `xml:",chardata"`
 }
 
+// Ratings wraps one or more Rating elements in an NFO file.
 type Ratings struct {
 	Items []Rating `xml:"rating"`
 }
 
+// Rating represents a single score and vote count on a 0–10 scale.
 type Rating struct {
 	Name    string  `xml:"name,attr"`
 	Max     int     `xml:"max,attr"`
@@ -31,21 +35,25 @@ type Rating struct {
 	Votes   int     `xml:"votes,omitempty"`
 }
 
+// Actor represents a cast member element in an NFO file.
 type Actor struct {
 	Name  string `xml:"name"`
 	Role  string `xml:"role,omitempty"`
 	Thumb string `xml:"thumb,omitempty"`
 }
 
+// Thumb represents an artwork reference (poster, clearlogo, banner, or fanart).
 type Thumb struct {
 	Aspect string `xml:"aspect,attr,omitempty"`
 	Value  string `xml:",chardata"`
 }
 
+// Fanart wraps backdrop artwork Thumbs in an NFO file.
 type Fanart struct {
 	Thumbs []Thumb `xml:"thumb"`
 }
 
+// Marshal serializes m into an indented XML NFO document.
 func Marshal(m *metanfo.Media) ([]byte, error) {
 	var buf bytes.Buffer
 	if err := Encode(&buf, m); err != nil {
@@ -54,6 +62,7 @@ func Marshal(m *metanfo.Media) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// Encode writes m as an indented XML NFO document to w.
 func Encode(w io.Writer, m *metanfo.Media) error {
 	var doc any
 	switch m.Type {
@@ -78,6 +87,7 @@ func Encode(w io.Writer, m *metanfo.Media) error {
 	return enc.Flush()
 }
 
+// WriteFile marshals m to NFO XML and writes it to path, creating parent directories as needed.
 func WriteFile(path string, m *metanfo.Media) error {
 	data, err := Marshal(m)
 	if err != nil {

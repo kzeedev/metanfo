@@ -1,3 +1,4 @@
+// Package anilist implements a metanfo.Provider backed by the AniList GraphQL API.
 package anilist
 
 import (
@@ -108,14 +109,17 @@ const (
 }`
 )
 
+// Option configures an AniList Provider created by New.
 type Option func(*Provider)
 
+// Provider fetches anime movie and series metadata from AniList.
 type Provider struct {
 	baseURL    string
 	userAgent  string
 	httpClient *http.Client
 }
 
+// New creates an AniList Provider targeting the public GraphQL endpoint.
 func New(opts ...Option) *Provider {
 	p := &Provider{
 		baseURL:   defaultBaseURL,
@@ -130,6 +134,7 @@ func New(opts ...Option) *Provider {
 	return p
 }
 
+// WithHTTPClient sets the HTTP client used for AniList GraphQL requests.
 func WithHTTPClient(hc *http.Client) Option {
 	return func(p *Provider) {
 		if hc != nil {
@@ -138,6 +143,7 @@ func WithHTTPClient(hc *http.Client) Option {
 	}
 }
 
+// WithBaseURL overrides the AniList GraphQL endpoint URL.
 func WithBaseURL(u string) Option {
 	return func(p *Provider) {
 		if trimmed := strings.TrimSpace(u); trimmed != "" {
@@ -146,6 +152,7 @@ func WithBaseURL(u string) Option {
 	}
 }
 
+// WithUserAgent sets the User-Agent header sent with AniList requests.
 func WithUserAgent(ua string) Option {
 	return func(p *Provider) {
 		if trimmed := strings.TrimSpace(ua); trimmed != "" {
@@ -154,14 +161,17 @@ func WithUserAgent(ua string) Option {
 	}
 }
 
+// Name returns the provider identifier ("anilist").
 func (p *Provider) Name() string {
 	return "anilist"
 }
 
+// CanHandleID reports whether id is an "anilist:<id>", "al:<id>", or anilist.co/anime/<id> URL.
 func (p *Provider) CanHandleID(id string) bool {
 	return extractID(id) > 0
 }
 
+// Fetch retrieves anime metadata from AniList by ID or URL.
 func (p *Provider) Fetch(ctx context.Context, id string, mediaType metanfo.MediaType) (*metanfo.Media, error) {
 	numID := extractID(id)
 	if numID <= 0 {
@@ -229,6 +239,7 @@ func (p *Provider) Fetch(ctx context.Context, id string, mediaType metanfo.Media
 	}, nil
 }
 
+// Search queries AniList for anime matching query, optionally filtered by mediaType.
 func (p *Provider) Search(ctx context.Context, query string, mediaType metanfo.MediaType) ([]metanfo.SearchResult, error) {
 	vars := map[string]any{
 		"search": query,

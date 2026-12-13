@@ -1,3 +1,4 @@
+// Package tmdb implements a metanfo.Provider backed by The Movie Database (TMDB) API.
 package tmdb
 
 import (
@@ -25,8 +26,10 @@ var (
 	urlPattern    = regexp.MustCompile(`(?i)themoviedb\.org/(movie|tv)/(\d+)`)
 )
 
+// Option configures a TMDB Provider created by New.
 type Option func(*Provider)
 
+// Provider fetches movie and TV show metadata from TMDB with optional language fallback.
 type Provider struct {
 	apiKey           string
 	httpClient       *http.Client
@@ -34,6 +37,7 @@ type Provider struct {
 	fallbackLanguage string
 }
 
+// New creates a TMDB Provider authenticated with a v3 API key or v4 Bearer token.
 func New(apiKey string, opts ...Option) (*Provider, error) {
 	key := strings.TrimSpace(apiKey)
 
@@ -52,6 +56,7 @@ func New(apiKey string, opts ...Option) (*Provider, error) {
 	return p, nil
 }
 
+// WithLanguage sets the primary BCP-47 language code requested from TMDB (e.g. "fa-IR").
 func WithLanguage(lang string) Option {
 	return func(p *Provider) {
 		if l := strings.TrimSpace(lang); l != "" {
@@ -60,12 +65,14 @@ func WithLanguage(lang string) Option {
 	}
 }
 
+// WithFallbackLanguage sets the fallback language used when primary title or plot fields are empty.
 func WithFallbackLanguage(lang string) Option {
 	return func(p *Provider) {
 		p.fallbackLanguage = strings.TrimSpace(lang)
 	}
 }
 
+// WithHTTPClient sets the HTTP client used for TMDB API requests.
 func WithHTTPClient(hc *http.Client) Option {
 	return func(p *Provider) {
 		if hc != nil {
@@ -74,15 +81,18 @@ func WithHTTPClient(hc *http.Client) Option {
 	}
 }
 
+// Name returns the provider identifier ("tmdb").
 func (p *Provider) Name() string {
 	return "tmdb"
 }
 
+// CanHandleID reports whether id is a TMDB prefixed ID ("tmdb:...") or themoviedb.org URL.
 func (p *Provider) CanHandleID(id string) bool {
 	clean, _ := extractID(id)
 	return clean != ""
 }
 
+// Fetch retrieves movie or TV show metadata from TMDB by ID or URL.
 func (p *Provider) Fetch(ctx context.Context, id string, mediaType metanfo.MediaType) (*metanfo.Media, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -168,6 +178,7 @@ func (p *Provider) fetchTV(ctx context.Context, c *tmdbapi.Client, numID int, op
 	return media, nil
 }
 
+// Search queries TMDB for movies, TV shows, or both depending on mediaType.
 func (p *Provider) Search(ctx context.Context, query string, mediaType metanfo.MediaType) ([]metanfo.SearchResult, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err

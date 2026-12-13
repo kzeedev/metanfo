@@ -1,3 +1,4 @@
+// Package sheyda implements a metanfo.Provider backed by the Sheyda (sheyda.tv) GraphQL API.
 package sheyda
 
 import (
@@ -131,8 +132,11 @@ const (
 }`
 )
 
+// Option configures a Sheyda Provider created by New.
 type Option func(*Provider)
 
+// Provider fetches movie and series metadata from sheyda.tv, automatically managing
+// the device ID ("did") required by the Sheyda GraphQL API.
 type Provider struct {
 	baseURL    string
 	authURL    string
@@ -143,6 +147,7 @@ type Provider struct {
 	did   string
 }
 
+// New creates a Sheyda Provider with default GraphQL, auth, and HTTP settings.
 func New(opts ...Option) *Provider {
 	p := &Provider{
 		baseURL:   defaultBaseURL,
@@ -158,6 +163,7 @@ func New(opts ...Option) *Provider {
 	return p
 }
 
+// WithHTTPClient sets the HTTP client used for Sheyda GraphQL requests.
 func WithHTTPClient(hc *http.Client) Option {
 	return func(p *Provider) {
 		if hc != nil {
@@ -166,6 +172,7 @@ func WithHTTPClient(hc *http.Client) Option {
 	}
 }
 
+// WithBaseURL overrides the Sheyda GraphQL API endpoint URL.
 func WithBaseURL(u string) Option {
 	return func(p *Provider) {
 		if trimmed := strings.TrimSpace(u); trimmed != "" {
@@ -174,6 +181,7 @@ func WithBaseURL(u string) Option {
 	}
 }
 
+// WithAuthURL overrides the Sheyda auth GraphQL endpoint used to obtain device IDs.
 func WithAuthURL(u string) Option {
 	return func(p *Provider) {
 		if trimmed := strings.TrimSpace(u); trimmed != "" {
@@ -182,6 +190,7 @@ func WithAuthURL(u string) Option {
 	}
 }
 
+// WithUserAgent sets the User-Agent header sent with Sheyda requests.
 func WithUserAgent(ua string) Option {
 	return func(p *Provider) {
 		if trimmed := strings.TrimSpace(ua); trimmed != "" {
@@ -190,14 +199,17 @@ func WithUserAgent(ua string) Option {
 	}
 }
 
+// Name returns the provider identifier ("sheyda").
 func (p *Provider) Name() string {
 	return "sheyda"
 }
 
+// CanHandleID reports whether id is a "sheyda:<uid>" ID or a sheyda.tv/p/<uid> URL.
 func (p *Provider) CanHandleID(id string) bool {
 	return extractUID(id) != ""
 }
 
+// Fetch retrieves movie or series metadata from Sheyda by program UID or URL.
 func (p *Provider) Fetch(ctx context.Context, id string, mediaType metanfo.MediaType) (*metanfo.Media, error) {
 	uid := extractUID(id)
 	if uid == "" {
@@ -287,6 +299,7 @@ func (p *Provider) Fetch(ctx context.Context, id string, mediaType metanfo.Media
 	}, nil
 }
 
+// Search queries Sheyda for programs matching query, excluding episode entries.
 func (p *Provider) Search(ctx context.Context, query string, mediaType metanfo.MediaType) ([]metanfo.SearchResult, error) {
 	var data searchData
 	err := p.queryAPI(ctx, "search", querySearch, map[string]any{

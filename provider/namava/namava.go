@@ -1,3 +1,4 @@
+// Package namava implements a metanfo.Provider backed by the Namava REST API.
 package namava
 
 import (
@@ -25,8 +26,10 @@ var (
 	prefixPattern = regexp.MustCompile(`^namava:(\d+)$`)
 )
 
+// Option configures a Namava Provider created by New.
 type Option func(*Provider)
 
+// Provider fetches movie and series metadata from Namava.
 type Provider struct {
 	baseURL      string
 	imageBaseURL string
@@ -34,6 +37,7 @@ type Provider struct {
 	httpClient   *http.Client
 }
 
+// New creates a Namava Provider with default API, image CDN, and HTTP settings.
 func New(opts ...Option) *Provider {
 	p := &Provider{
 		baseURL:      defaultBaseURL,
@@ -49,6 +53,7 @@ func New(opts ...Option) *Provider {
 	return p
 }
 
+// WithHTTPClient sets the HTTP client used for Namava API requests.
 func WithHTTPClient(hc *http.Client) Option {
 	return func(p *Provider) {
 		if hc != nil {
@@ -57,6 +62,7 @@ func WithHTTPClient(hc *http.Client) Option {
 	}
 }
 
+// WithBaseURL overrides the Namava API base URL.
 func WithBaseURL(u string) Option {
 	return func(p *Provider) {
 		if trimmed := strings.TrimSpace(u); trimmed != "" {
@@ -65,6 +71,7 @@ func WithBaseURL(u string) Option {
 	}
 }
 
+// WithImageBaseURL overrides the CDN base URL used to resolve relative image paths.
 func WithImageBaseURL(u string) Option {
 	return func(p *Provider) {
 		if trimmed := strings.TrimSpace(u); trimmed != "" {
@@ -73,6 +80,7 @@ func WithImageBaseURL(u string) Option {
 	}
 }
 
+// WithUserAgent sets the User-Agent header sent with Namava requests.
 func WithUserAgent(ua string) Option {
 	return func(p *Provider) {
 		if trimmed := strings.TrimSpace(ua); trimmed != "" {
@@ -81,15 +89,18 @@ func WithUserAgent(ua string) Option {
 	}
 }
 
+// Name returns the provider identifier ("namava").
 func (p *Provider) Name() string {
 	return "namava"
 }
 
+// CanHandleID reports whether id is a "namava:<id>" ID or a namava.ir/(movie|series)/<id> URL.
 func (p *Provider) CanHandleID(id string) bool {
 	numID, _ := extractID(id)
 	return numID != ""
 }
 
+// Fetch retrieves movie or series metadata from Namava by numeric ID or URL.
 func (p *Provider) Fetch(ctx context.Context, id string, mediaType metanfo.MediaType) (*metanfo.Media, error) {
 	numID, hintType := extractID(id)
 	if numID == "" {
@@ -178,6 +189,7 @@ func (p *Provider) fetchByEndpoint(ctx context.Context, id, kind string, mType m
 	}, nil
 }
 
+// Search queries Namava's advance search API for titles matching query.
 func (p *Provider) Search(ctx context.Context, query string, mediaType metanfo.MediaType) ([]metanfo.SearchResult, error) {
 	searchType := "all"
 	switch mediaType {

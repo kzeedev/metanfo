@@ -1,3 +1,5 @@
+// Command metanfo searches for movies and TV shows, downloads their artworks,
+// and generates Kodi/Jellyfin-compatible NFO files.
 package main
 
 import (
@@ -28,6 +30,7 @@ import (
 	"github.com/kzeedev/metanfo/provider/tmdb"
 )
 
+// commonConfig holds CLI flags shared between the search and fetch subcommands.
 type commonConfig struct {
 	tmdbKey      string
 	lang         string
@@ -91,6 +94,7 @@ func bindCommonFlags(fs *flag.FlagSet, cfg *commonConfig) {
 	fs.DurationVar(&cfg.timeout, "timeout", 20*time.Second, "HTTP request timeout")
 }
 
+// buildClient constructs a metanfo.Client with all configured providers and a shared HTTP client.
 func buildClient(cfg commonConfig) (*metanfo.Client, *http.Client, error) {
 	hc, err := buildHTTPClient(cfg.proxyURL, cfg.timeout)
 	if err != nil {
@@ -289,6 +293,7 @@ func runFetch(ctx context.Context, args []string) error {
 	return nil
 }
 
+// localArtworks converts downloaded artwork paths into paths relative to nfoDir for NFO embedding.
 func localArtworks(nfoDir string, res *artwork.Result) metanfo.Artworks {
 	if res == nil {
 		return metanfo.Artworks{}

@@ -1,3 +1,4 @@
+// Package filmnet implements a metanfo.Provider backed by the FilmNet v2 REST API.
 package filmnet
 
 import (
@@ -24,14 +25,17 @@ var (
 	prefixPattern = regexp.MustCompile(`^filmnet:([a-zA-Z0-9_-]+)$`)
 )
 
+// Option configures a FilmNet Provider created by New.
 type Option func(*Provider)
 
+// Provider fetches movie and series metadata from FilmNet.
 type Provider struct {
 	baseURL    string
 	userAgent  string
 	httpClient *http.Client
 }
 
+// New creates a FilmNet Provider with default API base URL and HTTP settings.
 func New(opts ...Option) *Provider {
 	p := &Provider{
 		baseURL:   defaultBaseURL,
@@ -46,6 +50,7 @@ func New(opts ...Option) *Provider {
 	return p
 }
 
+// WithHTTPClient sets the HTTP client used for FilmNet API requests.
 func WithHTTPClient(hc *http.Client) Option {
 	return func(p *Provider) {
 		if hc != nil {
@@ -54,6 +59,7 @@ func WithHTTPClient(hc *http.Client) Option {
 	}
 }
 
+// WithBaseURL overrides the FilmNet API base URL.
 func WithBaseURL(u string) Option {
 	return func(p *Provider) {
 		if trimmed := strings.TrimSpace(u); trimmed != "" {
@@ -62,6 +68,7 @@ func WithBaseURL(u string) Option {
 	}
 }
 
+// WithUserAgent sets the User-Agent header sent with FilmNet requests.
 func WithUserAgent(ua string) Option {
 	return func(p *Provider) {
 		if trimmed := strings.TrimSpace(ua); trimmed != "" {
@@ -70,14 +77,17 @@ func WithUserAgent(ua string) Option {
 	}
 }
 
+// Name returns the provider identifier ("filmnet").
 func (p *Provider) Name() string {
 	return "filmnet"
 }
 
+// CanHandleID reports whether id is a "filmnet:<id>" ID or a filmnet.ir/contents/<id> URL.
 func (p *Provider) CanHandleID(id string) bool {
 	return extractID(id) != ""
 }
 
+// Fetch retrieves movie or series metadata from FilmNet by short ID or URL.
 func (p *Provider) Fetch(ctx context.Context, id string, mediaType metanfo.MediaType) (*metanfo.Media, error) {
 	shortID := extractID(id)
 	if shortID == "" {
@@ -140,6 +150,7 @@ func (p *Provider) Fetch(ctx context.Context, id string, mediaType metanfo.Media
 	}, nil
 }
 
+// Search queries FilmNet for video contents matching query, optionally filtered by mediaType.
 func (p *Provider) Search(ctx context.Context, query string, mediaType metanfo.MediaType) ([]metanfo.SearchResult, error) {
 	params := url.Values{}
 	params.Set("query", query)

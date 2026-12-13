@@ -6,6 +6,7 @@ import (
 	"github.com/kzeedev/metanfo"
 )
 
+// TVShow is the XML document structure for a Kodi/Jellyfin tvshow.nfo file.
 type TVShow struct {
 	XMLName       xml.Name   `xml:"tvshow"`
 	Title         string     `xml:"title"`
@@ -23,6 +24,7 @@ type TVShow struct {
 	Fanart        *Fanart    `xml:"fanart,omitempty"`
 }
 
+// FromTVShow converts a metanfo.Media TV show into an NFO TVShow document.
 func FromTVShow(m *metanfo.Media) *TVShow {
 	return &TVShow{
 		Title:         m.Title,

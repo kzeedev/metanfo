@@ -30,6 +30,9 @@ import (
 	"github.com/kzeedev/metanfo/provider/tmdb"
 )
 
+// version is overridden at build time via -ldflags "-X main.version=...".
+var version = "dev"
+
 // commonConfig holds CLI flags shared between the search and fetch subcommands.
 type commonConfig struct {
 	tmdbKey      string
@@ -56,6 +59,9 @@ func main() {
 		err = runSearch(ctx, os.Args[2:])
 	case "fetch":
 		err = runFetch(ctx, os.Args[2:])
+	case "version", "-v", "--version":
+		fmt.Printf("metanfo %s\n", version)
+		return
 	case "-h", "--help", "help":
 		printUsage()
 		return
@@ -75,8 +81,9 @@ func printUsage() {
 	fmt.Fprintln(os.Stderr, `metanfo - Fetch movie/TV metadata, generate NFO files, and download artworks.
 
 Usage:
-  metanfo search [flags] <query>
-  metanfo fetch  [flags] <id-or-url>
+  metanfo search  [flags] <query>
+  metanfo fetch   [flags] <id-or-url>
+  metanfo version
 
 Examples:
   metanfo search -lang fa-IR "Inception"

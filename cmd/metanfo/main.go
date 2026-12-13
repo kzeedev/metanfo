@@ -211,12 +211,11 @@ func runSearch(ctx context.Context, args []string) error {
 func runFetch(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("fetch", flag.ContinueOnError)
 	var (
-		cfg       commonConfig
-		outDir    string
-		nfoName   string
-		prefix    string
-		noNFO     bool
-		noArtwork bool
+		cfg     commonConfig
+		outDir  string
+		nfoName string
+		prefix  string
+		noNFO   bool
 	)
 
 	bindCommonFlags(fs, &cfg)
@@ -224,7 +223,6 @@ func runFetch(ctx context.Context, args []string) error {
 	fs.StringVar(&nfoName, "nfo", "", "custom NFO filename (default: movie.nfo or tvshow.nfo)")
 	fs.StringVar(&prefix, "prefix", "", "filename prefix for artworks (e.g. 'Inception (2010)')")
 	fs.BoolVar(&noNFO, "no-nfo", false, "skip generating the NFO file")
-	fs.BoolVar(&noArtwork, "no-artwork", false, "skip downloading artworks")
 
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -257,6 +255,18 @@ func runFetch(ctx context.Context, args []string) error {
 
 	fmt.Printf("Title: %s (%d) [%s]\n", media.Title, media.Year, media.Type)
 
+	dl := artwork.New(artwork.WithHTTPClient(hc))
+	res, dlErr := dl.DownloadPrefixed(ctx, outDir, prefix, media.Artworks)
+	if res != nil {
+		printSavedArtwork("Poster", res.Poster)
+		printSavedArtwork("Fanart", res.Fanart)
+		printSavedArtwork("ClearLogo", res.ClearLogo)
+		printSavedArtwork("Banner", res.Banner)
+	}
+	if dlErr != nil {
+		fmt.Fprintf(os.Stderr, "warning: some artworks failed to download: %v\n", dlErr)
+	}
+
 	if !noNFO {
 		fileName := nfoName
 		if fileName == "" {
@@ -269,27 +279,36 @@ func runFetch(ctx context.Context, args []string) error {
 			}
 		}
 		nfoPath := filepath.Join(outDir, fileName)
+		media.Artworks = localArtworks(filepath.Dir(nfoPath), res)
 		if err := nfo.WriteFile(nfoPath, media); err != nil {
 			return fmt.Errorf("write nfo: %w", err)
 		}
 		fmt.Printf("Saved NFO: %s\n", nfoPath)
 	}
 
-	if !noArtwork {
-		dl := artwork.New(artwork.WithHTTPClient(hc))
-		res, dlErr := dl.DownloadPrefixed(ctx, outDir, prefix, media.Artworks)
-		if res != nil {
-			printSavedArtwork("Poster", res.Poster)
-			printSavedArtwork("Fanart", res.Fanart)
-			printSavedArtwork("ClearLogo", res.ClearLogo)
-			printSavedArtwork("Banner", res.Banner)
-		}
-		if dlErr != nil {
-			fmt.Fprintf(os.Stderr, "warning: some artworks failed to download: %v\n", dlErr)
-		}
-	}
-
 	return nil
+}
+
+func localArtworks(nfoDir string, res *artwork.Result) metanfo.Artworks {
+	if res == nil {
+		return metanfo.Artworks{}
+	}
+	return metanfo.Artworks{
+		Poster:    localArtworkPath(nfoDir, res.Poster),
+		Fanart:    localArtworkPath(nfoDir, res.Fanart),
+		ClearLogo: localArtworkPath(nfoDir, res.ClearLogo),
+		Banner:    localArtworkPath(nfoDir, res.Banner),
+	}
+}
+
+func localArtworkPath(nfoDir, savedPath string) string {
+	if savedPath == "" {
+		return ""
+	}
+	if rel, err := filepath.Rel(nfoDir, savedPath); err == nil {
+		return filepath.ToSlash(rel)
+	}
+	return filepath.ToSlash(savedPath)
 }
 
 func printSavedArtwork(label, path string) {

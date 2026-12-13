@@ -352,7 +352,7 @@ func (p *Provider) mapMovie(r *tmdbapi.MovieDetails) *metanfo.Media {
 	}
 	if r.IMDbID != "" {
 		ids["imdb"] = r.IMDbID
-	} else if r.MovieExternalIDs != nil && r.MovieExternalIDs.IMDbID != "" {
+	} else if r.MovieExternalIDsAppend != nil && r.MovieExternalIDs != nil && r.MovieExternalIDs.IMDbID != "" {
 		ids["imdb"] = r.MovieExternalIDs.IMDbID
 	}
 
@@ -376,7 +376,7 @@ func (p *Provider) mapMovie(r *tmdbapi.MovieDetails) *metanfo.Media {
 		clearLogo string
 	)
 
-	if r.Credits.MovieCredits != nil {
+	if r.MovieCreditsAppend != nil && r.Credits.MovieCredits != nil {
 		for _, c := range r.Credits.MovieCredits.Crew {
 			if c.Job == "Director" && c.Name != "" {
 				directors = append(directors, c.Name)
@@ -393,7 +393,7 @@ func (p *Provider) mapMovie(r *tmdbapi.MovieDetails) *metanfo.Media {
 		}
 	}
 
-	if r.Images != nil && len(r.Images.Logos) > 0 {
+	if r.MovieImagesAppend != nil && r.Images != nil && len(r.Images.Logos) > 0 {
 		clearLogo = imageURL(r.Images.Logos[0].FilePath)
 	}
 
@@ -423,7 +423,7 @@ func (p *Provider) mapTVShow(r *tmdbapi.TVDetails) *metanfo.Media {
 	ids := map[string]string{
 		"tmdb": strconv.FormatInt(r.ID, 10),
 	}
-	if r.TVExternalIDs != nil && r.TVExternalIDs.IMDbID != "" {
+	if r.TVExternalIDsAppend != nil && r.TVExternalIDs != nil && r.TVExternalIDs.IMDbID != "" {
 		ids["imdb"] = r.TVExternalIDs.IMDbID
 	}
 
@@ -466,7 +466,7 @@ func (p *Provider) mapTVShow(r *tmdbapi.TVDetails) *metanfo.Media {
 		addDirector(c.Name)
 	}
 
-	if r.Credits.TVCredits != nil {
+	if r.TVCreditsAppend != nil && r.Credits.TVCredits != nil {
 		for _, c := range r.Credits.TVCredits.Crew {
 			if c.Job == "Director" {
 				addDirector(c.Name)
@@ -483,7 +483,7 @@ func (p *Provider) mapTVShow(r *tmdbapi.TVDetails) *metanfo.Media {
 		}
 	}
 
-	if r.TVImagesAppend.Images != nil && len(r.TVImagesAppend.Images.Logos) > 0 {
+	if r.TVImagesAppend != nil && r.TVImagesAppend.Images != nil && len(r.TVImagesAppend.Images.Logos) > 0 {
 		clearLogo = imageURL(r.TVImagesAppend.Images.Logos[0].FilePath)
 	}
 

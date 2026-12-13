@@ -2,8 +2,10 @@ package tmdb
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -15,12 +17,19 @@ const (
 	defaultLanguage         = "en-US"
 	defaultFallbackLanguage = "en-US"
 	maxActors               = 20
+	tmdbStatusNotFound      = 34
+)
+
+var (
+	prefixPattern = regexp.MustCompile(`(?i)^tmdb:(?:(movie|tv|tvshow|series):)?(\d+)$`)
+	urlPattern    = regexp.MustCompile(`(?i)themoviedb\.org/(movie|tv)/(\d+)`)
 )
 
 type Option func(*Provider)
 
 type Provider struct {
-	client           *tmdbapi.Client
+	apiKey           string
+	httpClient       *http.Client
 	language         string
 	fallbackLanguage string
 }
@@ -28,23 +37,12 @@ type Provider struct {
 func New(apiKey string, opts ...Option) (*Provider, error) {
 	key := strings.TrimSpace(apiKey)
 
-	var (
-		c   *tmdbapi.Client
-		err error
-	)
-	if strings.HasPrefix(key, "eyJ") {
-		c, err = tmdbapi.InitV4(key)
-	} else {
-		c, err = tmdbapi.Init(key)
-	}
-	if err != nil {
+	if _, err := initTMDBClient(key, nil); err != nil {
 		return nil, fmt.Errorf("tmdb: init client: %w", err)
 	}
 
-	c.SetClientAutoRetry()
-
 	p := &Provider{
-		client:           c,
+		apiKey:           key,
 		language:         defaultLanguage,
 		fallbackLanguage: defaultFallbackLanguage,
 	}
@@ -71,7 +69,7 @@ func WithFallbackLanguage(lang string) Option {
 func WithHTTPClient(hc *http.Client) Option {
 	return func(p *Provider) {
 		if hc != nil {
-			p.client.SetClientConfig(*hc)
+			p.httpClient = hc
 		}
 	}
 }
@@ -81,12 +79,8 @@ func (p *Provider) Name() string {
 }
 
 func (p *Provider) CanHandleID(id string) bool {
-	clean := normalizeID(id)
-	if clean == "" {
-		return false
-	}
-	_, err := strconv.Atoi(clean)
-	return err == nil
+	clean, _ := extractID(id)
+	return clean != ""
 }
 
 func (p *Provider) Fetch(ctx context.Context, id string, mediaType metanfo.MediaType) (*metanfo.Media, error) {
@@ -94,9 +88,23 @@ func (p *Provider) Fetch(ctx context.Context, id string, mediaType metanfo.Media
 		return nil, err
 	}
 
-	numID, err := strconv.Atoi(normalizeID(id))
+	rawID, hintType := extractID(id)
+	if rawID == "" {
+		rawID = strings.TrimSpace(id)
+	}
+	numID, err := strconv.Atoi(rawID)
 	if err != nil {
 		return nil, metanfo.ErrUnsupportedID
+	}
+
+	resolvedType := mediaType
+	if resolvedType == "" {
+		resolvedType = hintType
+	}
+
+	c, err := p.clientWithContext(ctx)
+	if err != nil {
+		return nil, err
 	}
 
 	opts := map[string]string{
@@ -105,32 +113,68 @@ func (p *Provider) Fetch(ctx context.Context, id string, mediaType metanfo.Media
 		"include_image_language": imageLangParam(p.language, p.fallbackLanguage),
 	}
 
-	switch mediaType {
-	case metanfo.MediaTypeMovie, "":
-		details, err := p.client.GetMovieDetails(numID, opts)
-		if err != nil {
-			return nil, fmt.Errorf("tmdb: fetch movie %d: %w", numID, err)
-		}
-		media := p.mapMovie(details)
-		p.applyMovieFallback(ctx, numID, media)
-		return media, nil
+	switch resolvedType {
+	case metanfo.MediaTypeMovie:
+		return p.fetchMovie(ctx, c, numID, opts)
 
 	case metanfo.MediaTypeTVShow:
-		details, err := p.client.GetTVDetails(numID, opts)
-		if err != nil {
-			return nil, fmt.Errorf("tmdb: fetch tv %d: %w", numID, err)
+		return p.fetchTV(ctx, c, numID, opts)
+
+	case "":
+		media, err := p.fetchMovie(ctx, c, numID, opts)
+		if err == nil {
+			return media, nil
 		}
-		media := p.mapTVShow(details)
-		p.applyTVFallback(ctx, numID, media)
-		return media, nil
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		tvMedia, tvErr := p.fetchTV(ctx, c, numID, opts)
+		if tvErr == nil {
+			return tvMedia, nil
+		}
+		if errors.Is(err, metanfo.ErrNotFound) && errors.Is(tvErr, metanfo.ErrNotFound) {
+			return nil, metanfo.ErrNotFound
+		}
+		return nil, err
 
 	default:
 		return nil, fmt.Errorf("tmdb: unsupported media type %q", mediaType)
 	}
 }
 
+func (p *Provider) fetchMovie(ctx context.Context, c *tmdbapi.Client, numID int, opts map[string]string) (*metanfo.Media, error) {
+	details, err := c.GetMovieDetails(numID, opts)
+	if err != nil {
+		if isNotFoundError(err) {
+			return nil, metanfo.ErrNotFound
+		}
+		return nil, fmt.Errorf("tmdb: fetch movie %d: %w", numID, err)
+	}
+	media := p.mapMovie(details)
+	p.applyMovieFallback(ctx, c, numID, media)
+	return media, nil
+}
+
+func (p *Provider) fetchTV(ctx context.Context, c *tmdbapi.Client, numID int, opts map[string]string) (*metanfo.Media, error) {
+	details, err := c.GetTVDetails(numID, opts)
+	if err != nil {
+		if isNotFoundError(err) {
+			return nil, metanfo.ErrNotFound
+		}
+		return nil, fmt.Errorf("tmdb: fetch tv %d: %w", numID, err)
+	}
+	media := p.mapTVShow(details)
+	p.applyTVFallback(ctx, c, numID, media)
+	return media, nil
+}
+
 func (p *Provider) Search(ctx context.Context, query string, mediaType metanfo.MediaType) ([]metanfo.SearchResult, error) {
 	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
+	c, err := p.clientWithContext(ctx)
+	if err != nil {
 		return nil, err
 	}
 
@@ -140,14 +184,14 @@ func (p *Provider) Search(ctx context.Context, query string, mediaType metanfo.M
 
 	switch mediaType {
 	case metanfo.MediaTypeMovie:
-		res, err := p.client.GetSearchMovies(query, opts)
+		res, err := c.GetSearchMovies(query, opts)
 		if err != nil {
 			return nil, fmt.Errorf("tmdb: search movies: %w", err)
 		}
 		out := make([]metanfo.SearchResult, 0, len(res.Results))
 		for _, item := range res.Results {
 			out = append(out, metanfo.SearchResult{
-				ID:        "tmdb:" + strconv.FormatInt(item.ID, 10),
+				ID:        "tmdb:movie:" + strconv.FormatInt(item.ID, 10),
 				Title:     item.Title,
 				Year:      parseYear(item.ReleaseDate),
 				MediaType: metanfo.MediaTypeMovie,
@@ -158,14 +202,14 @@ func (p *Provider) Search(ctx context.Context, query string, mediaType metanfo.M
 		return out, nil
 
 	case metanfo.MediaTypeTVShow:
-		res, err := p.client.GetSearchTVShow(query, opts)
+		res, err := c.GetSearchTVShow(query, opts)
 		if err != nil {
 			return nil, fmt.Errorf("tmdb: search tv: %w", err)
 		}
 		out := make([]metanfo.SearchResult, 0, len(res.Results))
 		for _, item := range res.Results {
 			out = append(out, metanfo.SearchResult{
-				ID:        "tmdb:" + strconv.FormatInt(item.ID, 10),
+				ID:        "tmdb:tv:" + strconv.FormatInt(item.ID, 10),
 				Title:     item.Name,
 				Year:      parseYear(item.FirstAirDate),
 				MediaType: metanfo.MediaTypeTVShow,
@@ -174,8 +218,9 @@ func (p *Provider) Search(ctx context.Context, query string, mediaType metanfo.M
 			})
 		}
 		return out, nil
+
 	default:
-		res, err := p.client.GetSearchMulti(query, opts)
+		res, err := c.GetSearchMulti(query, opts)
 		if err != nil {
 			return nil, fmt.Errorf("tmdb: search multi: %w", err)
 		}
@@ -184,7 +229,7 @@ func (p *Provider) Search(ctx context.Context, query string, mediaType metanfo.M
 			switch item.MediaType {
 			case "movie":
 				out = append(out, metanfo.SearchResult{
-					ID:        "tmdb:" + strconv.FormatInt(item.ID, 10),
+					ID:        "tmdb:movie:" + strconv.FormatInt(item.ID, 10),
 					Title:     item.Title,
 					Year:      parseYear(item.ReleaseDate),
 					MediaType: metanfo.MediaTypeMovie,
@@ -193,7 +238,7 @@ func (p *Provider) Search(ctx context.Context, query string, mediaType metanfo.M
 				})
 			case "tv":
 				out = append(out, metanfo.SearchResult{
-					ID:        "tmdb:" + strconv.FormatInt(item.ID, 10),
+					ID:        "tmdb:tv:" + strconv.FormatInt(item.ID, 10),
 					Title:     item.Name,
 					Year:      parseYear(item.FirstAirDate),
 					MediaType: metanfo.MediaTypeTVShow,
@@ -206,6 +251,51 @@ func (p *Provider) Search(ctx context.Context, query string, mediaType metanfo.M
 	}
 }
 
+func (p *Provider) clientWithContext(ctx context.Context) (*tmdbapi.Client, error) {
+	var base http.Client
+	if p.httpClient != nil {
+		base = *p.httpClient
+	}
+	base.Transport = &contextRoundTripper{
+		ctx:  ctx,
+		base: base.Transport,
+	}
+	return initTMDBClient(p.apiKey, &base)
+}
+
+func initTMDBClient(key string, hc *http.Client) (*tmdbapi.Client, error) {
+	var (
+		c   *tmdbapi.Client
+		err error
+	)
+	if strings.HasPrefix(key, "eyJ") {
+		c, err = tmdbapi.InitV4(key)
+	} else {
+		c, err = tmdbapi.Init(key)
+	}
+	if err != nil {
+		return nil, err
+	}
+	c.SetClientAutoRetry()
+	if hc != nil {
+		c.SetClientConfig(*hc)
+	}
+	return c, nil
+}
+
+type contextRoundTripper struct {
+	ctx  context.Context
+	base http.RoundTripper
+}
+
+func (rt *contextRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
+	base := rt.base
+	if base == nil {
+		base = http.DefaultTransport
+	}
+	return base.RoundTrip(req.Clone(rt.ctx))
+}
+
 func (p *Provider) needsFallback(m *metanfo.Media) bool {
 	if p.fallbackLanguage == "" || strings.EqualFold(p.language, p.fallbackLanguage) {
 		return false
@@ -213,11 +303,11 @@ func (p *Provider) needsFallback(m *metanfo.Media) bool {
 	return m.Plot == "" || m.Title == ""
 }
 
-func (p *Provider) applyMovieFallback(ctx context.Context, id int, m *metanfo.Media) {
+func (p *Provider) applyMovieFallback(ctx context.Context, c *tmdbapi.Client, id int, m *metanfo.Media) {
 	if !p.needsFallback(m) || ctx.Err() != nil {
 		return
 	}
-	fb, err := p.client.GetMovieDetails(id, map[string]string{"language": p.fallbackLanguage})
+	fb, err := c.GetMovieDetails(id, map[string]string{"language": p.fallbackLanguage})
 	if err != nil {
 		return
 	}
@@ -229,11 +319,11 @@ func (p *Provider) applyMovieFallback(ctx context.Context, id int, m *metanfo.Me
 	}
 }
 
-func (p *Provider) applyTVFallback(ctx context.Context, id int, m *metanfo.Media) {
+func (p *Provider) applyTVFallback(ctx context.Context, c *tmdbapi.Client, id int, m *metanfo.Media) {
 	if !p.needsFallback(m) || ctx.Err() != nil {
 		return
 	}
-	fb, err := p.client.GetTVDetails(id, map[string]string{"language": p.fallbackLanguage})
+	fb, err := c.GetTVDetails(id, map[string]string{"language": p.fallbackLanguage})
 	if err != nil {
 		return
 	}
@@ -341,6 +431,7 @@ func (p *Provider) mapTVShow(r *tmdbapi.TVDetails) *metanfo.Media {
 
 	var (
 		runtime   int
+		directors []string
 		actors    []metanfo.Actor
 		clearLogo string
 	)
@@ -348,7 +439,28 @@ func (p *Provider) mapTVShow(r *tmdbapi.TVDetails) *metanfo.Media {
 		runtime = r.EpisodeRunTime[0]
 	}
 
+	seenDirectors := make(map[string]struct{})
+	addDirector := func(name string) {
+		name = strings.TrimSpace(name)
+		if name == "" {
+			return
+		}
+		if _, dup := seenDirectors[name]; dup {
+			return
+		}
+		seenDirectors[name] = struct{}{}
+		directors = append(directors, name)
+	}
+	for _, c := range r.CreatedBy {
+		addDirector(c.Name)
+	}
+
 	if r.Credits.TVCredits != nil {
+		for _, c := range r.Credits.TVCredits.Crew {
+			if c.Job == "Director" {
+				addDirector(c.Name)
+			}
+		}
 		limit := min(len(r.Credits.TVCredits.Cast), maxActors)
 		actors = make([]metanfo.Actor, 0, limit)
 		for _, c := range r.Credits.TVCredits.Cast[:limit] {
@@ -376,6 +488,7 @@ func (p *Provider) mapTVShow(r *tmdbapi.TVDetails) *metanfo.Media {
 		Runtime:       runtime,
 		Genres:        genres,
 		Countries:     countries,
+		Directors:     directors,
 		Actors:        actors,
 		Artworks: metanfo.Artworks{
 			Poster:    imageURL(r.PosterPath),
@@ -385,6 +498,18 @@ func (p *Provider) mapTVShow(r *tmdbapi.TVDetails) *metanfo.Media {
 	}
 }
 
+func isNotFoundError(err error) bool {
+	var apiErr tmdbapi.Error
+	if errors.As(err, &apiErr) && apiErr.StatusCode == tmdbStatusNotFound {
+		return true
+	}
+	var apiErrPtr *tmdbapi.Error
+	if errors.As(err, &apiErrPtr) && apiErrPtr != nil && apiErrPtr.StatusCode == tmdbStatusNotFound {
+		return true
+	}
+	return false
+}
+
 func imageURL(path string) string {
 	if path == "" {
 		return ""
@@ -392,12 +517,25 @@ func imageURL(path string) string {
 	return tmdbapi.GetImageURL(path, tmdbapi.Original)
 }
 
-func normalizeID(id string) string {
-	id = strings.TrimSpace(id)
-	if strings.HasPrefix(strings.ToLower(id), "tmdb:") {
-		return strings.TrimSpace(id[5:])
+func extractID(raw string) (string, metanfo.MediaType) {
+	raw = strings.TrimSpace(raw)
+	if m := prefixPattern.FindStringSubmatch(raw); len(m) == 3 {
+		switch strings.ToLower(m[1]) {
+		case "movie":
+			return m[2], metanfo.MediaTypeMovie
+		case "tv", "tvshow", "series":
+			return m[2], metanfo.MediaTypeTVShow
+		default:
+			return m[2], ""
+		}
 	}
-	return id
+	if m := urlPattern.FindStringSubmatch(raw); len(m) == 3 {
+		if strings.EqualFold(m[1], "tv") {
+			return m[2], metanfo.MediaTypeTVShow
+		}
+		return m[2], metanfo.MediaTypeMovie
+	}
+	return "", ""
 }
 
 func parseYear(date string) int {

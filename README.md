@@ -1,3 +1,13 @@
+<p align="center">
+  <img src="assets/logo.png" alt="metanfo logo" width="260" />
+</p>
+
+[![Go Reference](https://pkg.go.dev/badge/github.com/kzeedev/metanfo.svg)](https://pkg.go.dev/github.com/kzeedev/metanfo)
+[![CI](https://github.com/kzeedev/metanfo/actions/workflows/ci.yml/badge.svg)](https://github.com/kzeedev/metanfo/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/kzeedev/metanfo?style=flat)](https://github.com/kzeedev/metanfo/releases)
+[![Go Version](https://img.shields.io/github/go-mod/go-version/kzeedev/metanfo?style=flat)](https://go.dev/)
+[![License](https://img.shields.io/github/license/kzeedev/metanfo?style=flat)](https://github.com/kzeedev/metanfo/blob/main/LICENSE)
+
 # metanfo
 
 `metanfo` is a Go library and CLI tool that fetches movie, TV show, and anime metadata from international and Iranian streaming providers, downloads local artworks and cast photos, and generates Kodi/Jellyfin/Emby-compatible `.nfo` files.

@@ -9,18 +9,18 @@ import (
 type TVShow struct {
 	XMLName       xml.Name   `xml:"tvshow"`
 	Title         string     `xml:"title"`
-	OriginalTitle string     `xml:"originaltitle, omitempty"`
-	Plot          string     `xml:"plot, omitempty"`
-	Year          int        `xml:"year, omitempty"`
-	Runtime       int        `xml:"runtime, omitempty"`
-	Ratings       *Ratings   `xml:"ratings, omitempty"`
-	UniqueIDs     []UniqueID `xml:"uniqueid, omitempty"`
-	Genres        []string   `xml:"genre, omitempty"`
-	Countries     []string   `xml:"country, omitempty"`
-	Directors     []string   `xml:"director, omitempty"`
-	Actors        []Actor    `xml:"actor, omitempty"`
-	Thumbs        []Thumb    `xml:"thumb, omitempty"`
-	Fanart        *Fanart    `xml:"fanart, omitempty"`
+	OriginalTitle string     `xml:"originaltitle,omitempty"`
+	Plot          string     `xml:"plot,omitempty"`
+	Year          int        `xml:"year,omitempty"`
+	Runtime       int        `xml:"runtime,omitempty"`
+	Ratings       *Ratings   `xml:"ratings,omitempty"`
+	UniqueIDs     []UniqueID `xml:"uniqueid,omitempty"`
+	Genres        []string   `xml:"genre,omitempty"`
+	Countries     []string   `xml:"country,omitempty"`
+	Directors     []string   `xml:"director,omitempty"`
+	Actors        []Actor    `xml:"actor,omitempty"`
+	Thumbs        []Thumb    `xml:"thumb,omitempty"`
+	Fanart        *Fanart    `xml:"fanart,omitempty"`
 }
 
 func FromTVShow(m *metanfo.Media) *TVShow {

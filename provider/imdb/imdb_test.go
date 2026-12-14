@@ -37,23 +37,14 @@ func TestHelpersAndValidation(t *testing.T) {
 	if got := mapMediaType("Movie"); got != metanfo.MediaTypeMovie {
 		t.Errorf("mapMediaType(Movie) = %q, want movie", got)
 	}
-	if got := parseDurationMinutes("2h28m"); got != 148 {
-		t.Errorf("parseDurationMinutes(2h28m) = %d, want 148", got)
-	}
-	if got := parseDurationMinutes("invalid"); got != 0 {
-		t.Errorf("parseDurationMinutes(invalid) = %d, want 0", got)
-	}
 
 	p := New()
-	if _, err := p.Fetch(context.Background(), "bad-id", ""); !errors.Is(err, metanfo.ErrUnsupportedID) {
-		t.Errorf("Fetch(bad-id) = %v, want ErrUnsupportedID", err)
+	if _, err := p.Fetch(context.Background(), "tt1375666", ""); !errors.Is(err, ErrFetchDisabled) {
+		t.Errorf("Fetch(tt1375666) = %v, want ErrFetchDisabled", err)
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := p.Fetch(ctx, "tt1375666", ""); !errors.Is(err, context.Canceled) {
-		t.Errorf("Fetch(cancelled) = %v, want context.Canceled", err)
-	}
 	if _, err := p.Search(ctx, "Inception", ""); !errors.Is(err, context.Canceled) {
 		t.Errorf("Search(cancelled) = %v, want context.Canceled", err)
 	}

@@ -6,7 +6,6 @@ import (
 	"errors"
 	"net/http"
 	"regexp"
-	"strconv"
 	"strings"
 	"time"
 
@@ -14,7 +13,12 @@ import (
 	"github.com/kzeedev/metanfo"
 )
 
-var idPattern = regexp.MustCompile(`tt\d{7,9}`)
+var (
+	// ErrFetchDisabled is returned by Fetch because IMDb title page scraping is currently disabled.
+	ErrFetchDisabled = errors.New("imdb: fetch is currently disabled")
+
+	idPattern = regexp.MustCompile(`tt\d{7,9}`)
+)
 
 // Option configures an IMDb Provider created by New.
 type Option func(*Provider)
@@ -56,51 +60,9 @@ func (p *Provider) CanHandleID(id string) bool {
 	return extractID(id) != ""
 }
 
-// Fetch retrieves metadata for an IMDb title ID or URL.
-func (p *Provider) Fetch(ctx context.Context, id string, mediaType metanfo.MediaType) (*metanfo.Media, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-
-	cleanID := extractID(id)
-	if cleanID == "" {
-		return nil, metanfo.ErrUnsupportedID
-	}
-
-	t, err := imdbapi.NewTitle(p.clientWithContext(ctx), cleanID)
-	if err != nil {
-		if errors.Is(err, imdbapi.ErrInvalidID) {
-			return nil, metanfo.ErrUnsupportedID
-		}
-		return nil, err
-	}
-
-	resolvedType := mediaType
-	if resolvedType == "" {
-		resolvedType = mapMediaType(t.Type)
-	}
-
-	rating, _ := strconv.ParseFloat(t.Rating, 64)
-
-	return &metanfo.Media{
-		IDs: map[string]string{
-			"imdb": t.ID,
-		},
-		Type:      resolvedType,
-		Title:     t.Name,
-		Year:      t.Year,
-		Plot:      t.Description,
-		Rating:    rating,
-		Votes:     t.RatingCount,
-		Runtime:   parseDurationMinutes(t.Duration),
-		Genres:    t.Genres,
-		Countries: t.Nationalities,
-		Directors: extractNames(t.Directors),
-		Actors:    extractActors(t.Actors),
-		Artworks: metanfo.Artworks{
-			Poster: t.Poster.ContentURL,
-		},
-	}, nil
+// Fetch always returns ErrFetchDisabled because IMDb title page scraping is currently unavailable.
+func (p *Provider) Fetch(_ context.Context, _ string, _ metanfo.MediaType) (*metanfo.Media, error) {
+	return nil, ErrFetchDisabled
 }
 
 // Search queries IMDb for titles matching query, optionally filtered by mediaType.
@@ -169,37 +131,4 @@ func mapMediaType(raw string) metanfo.MediaType {
 	default:
 		return metanfo.MediaTypeMovie
 	}
-}
-
-func extractNames(names []imdbapi.Name) []string {
-	out := make([]string, 0, len(names))
-	for _, n := range names {
-		if n.FullName != "" {
-			out = append(out, n.FullName)
-		}
-	}
-	return out
-}
-
-func extractActors(names []imdbapi.Name) []metanfo.Actor {
-	out := make([]metanfo.Actor, 0, len(names))
-	for _, n := range names {
-		if n.FullName != "" {
-			out = append(out, metanfo.Actor{
-				Name: n.FullName,
-			})
-		}
-	}
-	return out
-}
-
-func parseDurationMinutes(raw string) int {
-	raw = strings.TrimSpace(strings.ToLower(raw))
-	if raw == "" {
-		return 0
-	}
-	if d, err := time.ParseDuration(raw); err == nil {
-		return int(d.Minutes())
-	}
-	return 0
 }

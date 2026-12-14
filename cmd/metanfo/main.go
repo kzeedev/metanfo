@@ -16,6 +16,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/joho/godotenv"
 	"github.com/kzeedev/metanfo"
 	"github.com/kzeedev/metanfo/artwork"
 	"github.com/kzeedev/metanfo/nfo"
@@ -48,6 +49,10 @@ func main() {
 	if len(os.Args) < 2 {
 		printUsage()
 		os.Exit(1)
+	}
+
+	if err := godotenv.Load(); err != nil {
+		fmt.Println("warning: no .env file found")
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -110,6 +115,17 @@ func buildClient(cfg commonConfig) (*metanfo.Client, *http.Client, error) {
 
 	var providers []metanfo.Provider
 
+	providers = append(providers,
+		imdb.New(imdb.WithHTTPClient(hc)),
+		anilist.New(anilist.WithHTTPClient(hc)),
+		filimo.New(filimo.WithHTTPClient(hc)),
+		namava.New(namava.WithHTTPClient(hc)),
+		filmnet.New(filmnet.WithHTTPClient(hc)),
+		sheyda.New(sheyda.WithHTTPClient(hc)),
+		telewebion.New(telewebion.WithHTTPClient(hc)),
+		tamashakhoneh.New(tamashakhoneh.WithHTTPClient(hc)),
+	)
+
 	if strings.TrimSpace(cfg.tmdbKey) != "" {
 		tp, err := tmdb.New(
 			cfg.tmdbKey,
@@ -122,17 +138,6 @@ func buildClient(cfg commonConfig) (*metanfo.Client, *http.Client, error) {
 		}
 		providers = append(providers, tp)
 	}
-
-	providers = append(providers,
-		imdb.New(imdb.WithHTTPClient(hc)),
-		anilist.New(anilist.WithHTTPClient(hc)),
-		filimo.New(filimo.WithHTTPClient(hc)),
-		namava.New(namava.WithHTTPClient(hc)),
-		filmnet.New(filmnet.WithHTTPClient(hc)),
-		sheyda.New(sheyda.WithHTTPClient(hc)),
-		telewebion.New(telewebion.WithHTTPClient(hc)),
-		tamashakhoneh.New(tamashakhoneh.WithHTTPClient(hc)),
-	)
 
 	client := metanfo.New(
 		metanfo.WithHTTPClient(hc),

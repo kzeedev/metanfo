@@ -24,7 +24,7 @@
 
 | Provider | Name | Accepted IDs & URLs | Fetch | Search |
 | --- | --- | --- | --- | --- |
-| **TMDB** | `tmdb` | `tmdb:<id>`, `tmdb:movie:<id>`, `tmdb:tv:<id>`, `themoviedb.org/(movie\|tv)/<id>` | Yes (requires `TMDB_API_KEY`) | Yes (requires `TMDB_API_KEY`) |
+| **TMDB** | `tmdb` | `tmdb:<id>`, `tmdb:movie:<id>`, `tmdb:tv:<id>`, `themoviedb.org/(movie\|tv)/<id>`, `tt<digits>`, `imdb.com/title/tt<digits>` | Yes (requires `TMDB_API_KEY`) | Yes (requires `TMDB_API_KEY`) |
 | **IMDb** | `imdb` | `tt<digits>`, `imdb.com/title/tt<digits>` | Disabled | Yes |
 | **AniList** | `anilist` | `anilist:<id>`, `al:<id>`, `anilist.co/anime/<id>` | Yes | Yes |
 | **Filimo** | `filimo` | `filimo:<uid>`, `filimo.com/n/<uid>` | Yes | Yes |

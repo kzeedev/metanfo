@@ -24,7 +24,10 @@ func TestCanHandleAndExtractID(t *testing.T) {
 		{"tmdb:series:1399", "1399", metanfo.MediaTypeTVShow, true},
 		{"https://www.themoviedb.org/movie/27205-inception", "27205", metanfo.MediaTypeMovie, true},
 		{"https://themoviedb.org/tv/1399-game-of-thrones", "1399", metanfo.MediaTypeTVShow, true},
-		{"imdb:tt1375666", "", metanfo.MediaTypeAny, false},
+		{"tt1375666", "", metanfo.MediaTypeAny, true},
+		{"imdb:tt1375666", "", metanfo.MediaTypeAny, true},
+		{"https://www.imdb.com/title/tt1375666/", "", metanfo.MediaTypeAny, true},
+		{"filimo:abc12", "", metanfo.MediaTypeAny, false},
 		{"", "", metanfo.MediaTypeAny, false},
 	}
 
@@ -105,5 +108,58 @@ func TestMapMovie(t *testing.T) {
 	}
 	if m.Artworks.Poster == "" || m.Artworks.Fanart == "" {
 		t.Errorf("expected poster and fanart URLs, got %#v", m.Artworks)
+	}
+}
+
+func TestExtractIMDbIDAndResolveFindByID(t *testing.T) {
+	if got := extractIMDbID("https://www.imdb.com/title/TT1375666/"); got != "tt1375666" {
+		t.Errorf("extractIMDbID = %q, want tt1375666", got)
+	}
+	if got := extractIMDbID("tmdb:27205"); got != "" {
+		t.Errorf("extractIMDbID(tmdb) = %q, want empty", got)
+	}
+
+	findRes := &tmdbapi.FindByID{
+		MovieResults: []struct {
+			Adult            bool    `json:"adult"`
+			BackdropPath     string  `json:"backdrop_path"`
+			GenreIDs         []int64 `json:"genre_ids"`
+			ID               int64   `json:"id"`
+			OriginalLanguage string  `json:"original_language"`
+			OriginalTitle    string  `json:"original_title"`
+			Overview         string  `json:"overview"`
+			PosterPath       string  `json:"poster_path"`
+			ReleaseDate      string  `json:"release_date"`
+			Title            string  `json:"title"`
+			Video            bool    `json:"video"`
+			Popularity       float32 `json:"popularity"`
+			tmdbapi.VoteMetrics
+		}{{ID: 27205}},
+		TvResults: []struct {
+			OriginalName     string   `json:"original_name"`
+			ID               int64    `json:"id"`
+			Name             string   `json:"name"`
+			FirstAirDate     string   `json:"first_air_date"`
+			PosterPath       string   `json:"poster_path"`
+			GenreIDs         []int64  `json:"genre_ids"`
+			OriginalLanguage string   `json:"original_language"`
+			BackdropPath     string   `json:"backdrop_path"`
+			Overview         string   `json:"overview"`
+			OriginCountry    []string `json:"origin_country"`
+			Popularity       float32  `json:"popularity"`
+			tmdbapi.VoteMetrics
+		}{{ID: 1399}},
+	}
+
+	id, mType, err := resolveFindByID(findRes, metanfo.MediaTypeAny)
+	if err != nil || id != 27205 || mType != metanfo.MediaTypeMovie {
+		t.Errorf("resolveFindByID(any) = (%d, %q, %v), want (27205, movie, nil)", id, mType, err)
+	}
+	id, mType, err = resolveFindByID(findRes, metanfo.MediaTypeTVShow)
+	if err != nil || id != 1399 || mType != metanfo.MediaTypeTVShow {
+		t.Errorf("resolveFindByID(tvshow) = (%d, %q, %v), want (1399, tvshow, nil)", id, mType, err)
+	}
+	if _, _, err := resolveFindByID(&tmdbapi.FindByID{}, metanfo.MediaTypeAny); !errors.Is(err, metanfo.ErrNotFound) {
+		t.Errorf("resolveFindByID(empty) = %v, want ErrNotFound", err)
 	}
 }

@@ -24,6 +24,7 @@ const (
 var (
 	prefixPattern = regexp.MustCompile(`(?i)^tmdb:(?:(movie|tv|tvshow|series):)?(\d+)$`)
 	urlPattern    = regexp.MustCompile(`(?i)themoviedb\.org/(movie|tv)/(\d+)`)
+	imdbPattern   = regexp.MustCompile(`(?i)\b(tt\d{7,9})\b`)
 )
 
 // Option configures a TMDB Provider created by New.
@@ -86,16 +87,34 @@ func (p *Provider) Name() string {
 	return "tmdb"
 }
 
-// CanHandleID reports whether id is a TMDB prefixed ID ("tmdb:...") or themoviedb.org URL.
+// CanHandleID reports whether id is a TMDB prefixed ID ("tmdb:..."), themoviedb.org URL,
+// or IMDb title ID/URL (resolved via TMDB's /find endpoint).
 func (p *Provider) CanHandleID(id string) bool {
+	if extractIMDbID(id) != "" {
+		return true
+	}
 	clean, _ := extractID(id)
 	return clean != ""
 }
 
-// Fetch retrieves movie or TV show metadata from TMDB by ID or URL.
+// Fetch retrieves movie or TV show metadata from TMDB by TMDB ID/URL or IMDb ID/URL.
 func (p *Provider) Fetch(ctx context.Context, id string, mediaType metanfo.MediaType) (*metanfo.Media, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
+	}
+
+	opts := map[string]string{
+		"language":               p.language,
+		"append_to_response":     "credits,external_ids,images",
+		"include_image_language": imageLangParam(p.language, p.fallbackLanguage),
+	}
+
+	if imdbID := extractIMDbID(id); imdbID != "" {
+		c, err := p.clientWithContext(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return p.fetchByIMDbID(ctx, c, imdbID, mediaType, opts)
 	}
 
 	rawID, hintType := extractID(id)
@@ -115,12 +134,6 @@ func (p *Provider) Fetch(ctx context.Context, id string, mediaType metanfo.Media
 	c, err := p.clientWithContext(ctx)
 	if err != nil {
 		return nil, err
-	}
-
-	opts := map[string]string{
-		"language":               p.language,
-		"append_to_response":     "credits,external_ids,images",
-		"include_image_language": imageLangParam(p.language, p.fallbackLanguage),
 	}
 
 	switch resolvedType {
@@ -149,6 +162,69 @@ func (p *Provider) Fetch(ctx context.Context, id string, mediaType metanfo.Media
 
 	default:
 		return nil, fmt.Errorf("tmdb: unsupported media type %q", mediaType)
+	}
+}
+
+func (p *Provider) fetchByIMDbID(ctx context.Context, c *tmdbapi.Client, imdbID string, mediaType metanfo.MediaType, opts map[string]string) (*metanfo.Media, error) {
+	findRes, err := c.GetFindByID(imdbID, map[string]string{
+		"external_source": "imdb_id",
+		"language":        p.language,
+	})
+	if err != nil {
+		if isNotFoundError(err) {
+			return nil, metanfo.ErrNotFound
+		}
+		return nil, fmt.Errorf("tmdb: find imdb %s: %w", imdbID, err)
+	}
+
+	tmdbID, resolvedType, err := resolveFindByID(findRes, mediaType)
+	if err != nil {
+		return nil, err
+	}
+
+	var media *metanfo.Media
+	if resolvedType == metanfo.MediaTypeTVShow {
+		media, err = p.fetchTV(ctx, c, tmdbID, opts)
+	} else {
+		media, err = p.fetchMovie(ctx, c, tmdbID, opts)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if media.IDs == nil {
+		media.IDs = map[string]string{}
+	}
+	if media.IDs["imdb"] == "" {
+		media.IDs["imdb"] = imdbID
+	}
+	return media, nil
+}
+
+func resolveFindByID(res *tmdbapi.FindByID, mediaType metanfo.MediaType) (int, metanfo.MediaType, error) {
+	if res == nil {
+		return 0, "", metanfo.ErrNotFound
+	}
+	switch mediaType {
+	case metanfo.MediaTypeMovie:
+		if len(res.MovieResults) > 0 {
+			return int(res.MovieResults[0].ID), metanfo.MediaTypeMovie, nil
+		}
+		return 0, "", metanfo.ErrNotFound
+	case metanfo.MediaTypeTVShow:
+		if len(res.TvResults) > 0 {
+			return int(res.TvResults[0].ID), metanfo.MediaTypeTVShow, nil
+		}
+		return 0, "", metanfo.ErrNotFound
+	case "":
+		if len(res.MovieResults) > 0 {
+			return int(res.MovieResults[0].ID), metanfo.MediaTypeMovie, nil
+		}
+		if len(res.TvResults) > 0 {
+			return int(res.TvResults[0].ID), metanfo.MediaTypeTVShow, nil
+		}
+		return 0, "", metanfo.ErrNotFound
+	default:
+		return 0, "", fmt.Errorf("tmdb: unsupported media type %q", mediaType)
 	}
 }
 
@@ -526,6 +602,14 @@ func imageURL(path string) string {
 		return ""
 	}
 	return tmdbapi.GetImageURL(path, tmdbapi.Original)
+}
+
+func extractIMDbID(raw string) string {
+	m := imdbPattern.FindStringSubmatch(strings.TrimSpace(raw))
+	if len(m) == 2 {
+		return strings.ToLower(m[1])
+	}
+	return ""
 }
 
 func extractID(raw string) (string, metanfo.MediaType) {

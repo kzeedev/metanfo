@@ -1,3 +1,4 @@
 /dist/
 /metanfo
 /metanfo.exe
+*.env

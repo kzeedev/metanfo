@@ -21,7 +21,7 @@ const (
 )
 
 var (
-	urlPattern    = regexp.MustCompile(`filimo\.com/n/([a-zA-Z0-9]+)`)
+	urlPattern    = regexp.MustCompile(`filimo\.com/[mn]/([a-zA-Z0-9]+)`)
 	prefixPattern = regexp.MustCompile(`^filimo:([a-zA-Z0-9]+)$`)
 )
 
@@ -82,7 +82,7 @@ func (p *Provider) Name() string {
 	return "filimo"
 }
 
-// CanHandleID reports whether id is a "filimo:<uid>" ID or a filimo.com/n/<uid> URL.
+// CanHandleID reports whether id is a "filimo:<uid>" ID or a filimo.com/(m|n)/<uid> URL.
 func (p *Provider) CanHandleID(id string) bool {
 	return extractUID(id) != ""
 }

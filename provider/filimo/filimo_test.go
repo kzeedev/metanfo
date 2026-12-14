@@ -19,6 +19,8 @@ func TestCanHandleID(t *testing.T) {
 		{"filimo:abc12", true},
 		{"FILIMO:AbC12", true},
 		{"https://www.filimo.com/n/abc12", true},
+		{"https://www.filimo.com/m/abc12", true},
+		{"https://filimo.com/m/xyz99/slug", true},
 		{"https://filimo.com/n/xyz99/slug", true},
 		{"namava:12345", false},
 		{"", false},

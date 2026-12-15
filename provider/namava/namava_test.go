@@ -64,7 +64,7 @@ func TestFetchAndSearch(t *testing.T) {
 						"groups": {
 							"Media": {
 								"items": [
-									{"id": 12345, "name": "فیلم نماوا", "type": "Movie", "year": 2023, "image_url": "/p.jpg"},
+									{"id": "12345", "name": "فیلم نماوا", "type": "Movie", "startProductionYear": "1402", "image_url": "/p.jpg"},
 									{"id": 67890, "name": "سریال نماوا", "type": "Series", "year": 2024, "image_url": "/s.jpg"}
 								]
 							}
@@ -96,6 +96,11 @@ func TestFetchAndSearch(t *testing.T) {
 	}
 	if len(m.Actors) != 1 || m.Actors[0].Thumb != "https://static.namava.ir/Content/Upload/Images/a1.jpg" {
 		t.Errorf("Actors = %#v", m.Actors)
+	}
+
+	allRes, err := p.Search(context.Background(), "نماوا", metanfo.MediaTypeAny)
+	if err != nil || len(allRes) != 2 || allRes[0].ID != "namava:12345" || allRes[0].Year != 1402 || allRes[1].ID != "namava:67890" || allRes[1].Year != 2024 {
+		t.Fatalf("Search all = %#v, %v", allRes, err)
 	}
 
 	res, err := p.Search(context.Background(), "نماوا", metanfo.MediaTypeTVShow)

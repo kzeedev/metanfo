@@ -60,6 +60,15 @@ func TestFetchAndSearch(t *testing.T) {
 				}
 			}`))
 		case "/video-contents":
+			if r.URL.Query().Get("query") == "array" {
+				_, _ = w.Write([]byte(`{
+					"data": [
+						{"short_id": "ab12", "title": "پوست شیر", "year": 1401, "type": "series", "poster_image": {"path": "https://img/p.jpg"}},
+						{"short_id": "mv99", "title": "فیلم تستی", "year": 1402, "type": "single_video", "poster_image": {"path": "https://img/m.jpg"}}
+					]
+				}`))
+				return
+			}
 			_, _ = w.Write([]byte(`{
 				"data": {
 					"video_contents": [
@@ -92,7 +101,12 @@ func TestFetchAndSearch(t *testing.T) {
 
 	res, err := p.Search(context.Background(), "پوست", metanfo.MediaTypeTVShow)
 	if err != nil || len(res) != 1 || res[0].ID != "filmnet:ab12" {
-		t.Fatalf("Search tvshow = %#v, %v", res, err)
+		t.Fatalf("Search nested tvshow = %#v, %v", res, err)
+	}
+
+	arrRes, err := p.Search(context.Background(), "array", metanfo.MediaTypeAny)
+	if err != nil || len(arrRes) != 2 || arrRes[0].ID != "filmnet:ab12" || arrRes[1].ID != "filmnet:mv99" {
+		t.Fatalf("Search array = %#v, %v", arrRes, err)
 	}
 
 	if _, err := p.Fetch(context.Background(), "bad", ""); !errors.Is(err, metanfo.ErrUnsupportedID) {

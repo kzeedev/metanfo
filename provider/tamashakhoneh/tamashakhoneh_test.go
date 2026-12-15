@@ -103,9 +103,23 @@ func TestFetchAndSearch(t *testing.T) {
 		t.Fatalf("Fetch series = %#v, %v", s, err)
 	}
 
-	res, err := p.Search(context.Background(), "ایران", metanfo.MediaTypeTVShow)
-	if err != nil || len(res) != 1 || res[0].ID != "tamashakhoneh:104331" {
-		t.Fatalf("Search tvshow = %#v, %v", res, err)
+	res, err := p.Search(context.Background(), "ایران", metanfo.MediaTypeAny)
+	if err != nil || len(res) != 2 {
+		t.Fatalf("Search all = %#v, %v", res, err)
+	}
+	for _, item := range res {
+		fetched, err := p.Fetch(context.Background(), item.ID, item.MediaType)
+		if err != nil {
+			t.Fatalf("round-trip Fetch(%q, %q) failed: %v", item.ID, item.MediaType, err)
+		}
+		if fetched.Type != item.MediaType || fetched.Title != item.Title {
+			t.Errorf("round-trip mismatch for %q: got (%q, %q), want (%q, %q)", item.ID, fetched.Type, fetched.Title, item.MediaType, item.Title)
+		}
+	}
+
+	tvRes, err := p.Search(context.Background(), "ایران", metanfo.MediaTypeTVShow)
+	if err != nil || len(tvRes) != 1 || tvRes[0].ID != "tamashakhoneh:104331" {
+		t.Fatalf("Search tvshow = %#v, %v", tvRes, err)
 	}
 
 	if _, err := p.Fetch(context.Background(), "bad", ""); !errors.Is(err, metanfo.ErrUnsupportedID) {

@@ -164,8 +164,13 @@ func (p *Provider) Search(ctx context.Context, query string, mediaType metanfo.M
 		return nil, err
 	}
 
-	results := make([]metanfo.SearchResult, 0, len(raw.Data.VideoContents))
-	for _, item := range raw.Data.VideoContents {
+	items, err := raw.videoContents()
+	if err != nil {
+		return nil, fmt.Errorf("filmnet: decode search: %w", err)
+	}
+
+	results := make([]metanfo.SearchResult, 0, len(items))
+	for _, item := range items {
 		itemType := mapType(item.Type)
 		if mediaType != "" && itemType != mediaType {
 			continue
@@ -349,7 +354,26 @@ func (r detailResponse) videoContent() (videoContentItem, error) {
 }
 
 type searchResponse struct {
-	Data struct {
+	Data json.RawMessage `json:"data"`
+}
+
+func (r searchResponse) videoContents() ([]videoContentItem, error) {
+	trimmed := strings.TrimSpace(string(r.Data))
+	if trimmed == "" || trimmed == "null" {
+		return nil, nil
+	}
+	if strings.HasPrefix(trimmed, "[") {
+		var items []videoContentItem
+		if err := json.Unmarshal(r.Data, &items); err != nil {
+			return nil, err
+		}
+		return items, nil
+	}
+	var nested struct {
 		VideoContents []videoContentItem `json:"video_contents"`
-	} `json:"data"`
+	}
+	if err := json.Unmarshal(r.Data, &nested); err != nil {
+		return nil, err
+	}
+	return nested.VideoContents, nil
 }

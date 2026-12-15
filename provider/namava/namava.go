@@ -219,15 +219,23 @@ func (p *Provider) Search(ctx context.Context, query string, mediaType metanfo.M
 	var results []metanfo.SearchResult
 	for _, block := range raw.Result.ResultItems {
 		for _, item := range block.Groups.Media.Items {
+			if item.ID <= 0 {
+				continue
+			}
 			itemType := mapType(item.Type)
 			if mediaType != "" && itemType != mediaType {
 				continue
 			}
 
+			year := int(item.Year)
+			if year == 0 {
+				year = int(item.StartProductionYear)
+			}
+
 			results = append(results, metanfo.SearchResult{
-				ID:        "namava:" + strconv.Itoa(item.ID),
+				ID:        "namava:" + strconv.Itoa(int(item.ID)),
 				Title:     strings.TrimSpace(item.Name),
-				Year:      item.Year,
+				Year:      year,
 				MediaType: itemType,
 				PosterURL: p.resolveImage(item.ImageURL),
 				Provider:  p.Name(),
@@ -365,6 +373,36 @@ type detailEnvelope struct {
 	} `json:"result"`
 }
 
+type flexInt int
+
+func (f *flexInt) UnmarshalJSON(data []byte) error {
+	s := strings.TrimSpace(string(data))
+	if s == "" || s == "null" {
+		*f = 0
+		return nil
+	}
+	var n int
+	if err := json.Unmarshal(data, &n); err == nil {
+		*f = flexInt(n)
+		return nil
+	}
+	var text string
+	if err := json.Unmarshal(data, &text); err != nil {
+		return err
+	}
+	text = strings.TrimSpace(text)
+	if text == "" {
+		*f = 0
+		return nil
+	}
+	parsed, err := strconv.Atoi(text)
+	if err != nil {
+		return err
+	}
+	*f = flexInt(parsed)
+	return nil
+}
+
 type searchEnvelope struct {
 	Succeeded bool `json:"succeeded"`
 	Result    struct {
@@ -372,11 +410,12 @@ type searchEnvelope struct {
 			Groups struct {
 				Media struct {
 					Items []struct {
-						ID       int    `json:"id"`
-						Name     string `json:"name"`
-						Type     string `json:"type"`
-						Year     int    `json:"year"`
-						ImageURL string `json:"image_url"`
+						ID                  flexInt `json:"id"`
+						Name                string  `json:"name"`
+						Type                string  `json:"type"`
+						Year                flexInt `json:"year"`
+						StartProductionYear flexInt `json:"startProductionYear"`
+						ImageURL            string  `json:"image_url"`
 					} `json:"items"`
 				} `json:"Media"`
 			} `json:"groups"`

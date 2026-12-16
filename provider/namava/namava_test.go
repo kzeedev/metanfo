@@ -115,3 +115,18 @@ func TestFetchAndSearch(t *testing.T) {
 		t.Errorf("expected ErrNotFound, got %v", err)
 	}
 }
+
+func TestFetchLive(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping online test in -short mode")
+	}
+	p := New()
+	const u = "https://www.namava.ir/series/277479"
+	m, err := p.Fetch(context.Background(), u, metanfo.MediaTypeAny)
+	if err != nil {
+		t.Fatalf("Fetch(%q) failed: %v", u, err)
+	}
+	if m.Title == "" || m.IDs["namava"] == "" || m.Type != metanfo.MediaTypeTVShow {
+		t.Errorf("incomplete media for %q: Title=%q Type=%q IDs=%v", u, m.Title, m.Type, m.IDs)
+	}
+}

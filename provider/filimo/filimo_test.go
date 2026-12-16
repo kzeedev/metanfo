@@ -109,3 +109,26 @@ func TestFetchAndSearch(t *testing.T) {
 		t.Errorf("expected ErrNotFound, got %v", err)
 	}
 }
+
+func TestFetchLive(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping online test in -short mode")
+	}
+	p := New()
+	urls := []string{
+		"https://www.filimo.com/m/3995",
+		"https://www.filimo.com/m/85436",
+		"https://www.filimo.com/m/NmKDT",
+	}
+	for _, u := range urls {
+		t.Run(u, func(t *testing.T) {
+			m, err := p.Fetch(context.Background(), u, metanfo.MediaTypeAny)
+			if err != nil {
+				t.Fatalf("Fetch(%q) failed: %v", u, err)
+			}
+			if m.Title == "" || m.IDs["filimo"] == "" {
+				t.Errorf("incomplete media for %q: Title=%q IDs=%v", u, m.Title, m.IDs)
+			}
+		})
+	}
+}

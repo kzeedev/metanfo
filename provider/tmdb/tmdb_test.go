@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
+	"strings"
 	"testing"
 
 	tmdbapi "github.com/cyruzin/golang-tmdb"
@@ -176,5 +178,39 @@ func TestExtractIMDbIDAndResolveFindByID(t *testing.T) {
 	}
 	if _, _, err := resolveFindByID(&tmdbapi.FindByID{}, metanfo.MediaTypeAny); !errors.Is(err, metanfo.ErrNotFound) {
 		t.Errorf("resolveFindByID(empty) = %v, want ErrNotFound", err)
+	}
+}
+
+func TestFetchLive(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping online test in -short mode")
+	}
+	key := strings.TrimSpace(os.Getenv("TMDB_API_KEY"))
+	if key == "" {
+		t.Skip("TMDB_API_KEY not set")
+	}
+
+	p, err := New(key)
+	if err != nil {
+		t.Fatalf("New failed: %v", err)
+	}
+
+	inputs := []string{
+		"tt0133093",
+		"tt0468569",
+		"tt0903747",
+		"https://www.themoviedb.org/movie/1003596-avengers-doomsday",
+		"https://www.themoviedb.org/movie/969681-spider-man-brand-new-day",
+	}
+	for _, in := range inputs {
+		t.Run(in, func(t *testing.T) {
+			m, err := p.Fetch(context.Background(), in, metanfo.MediaTypeAny)
+			if err != nil {
+				t.Fatalf("Fetch(%q) failed: %v", in, err)
+			}
+			if m.Title == "" || m.IDs["tmdb"] == "" {
+				t.Errorf("incomplete media for %q: Title=%q IDs=%v", in, m.Title, m.IDs)
+			}
+		})
 	}
 }

@@ -118,3 +118,18 @@ func TestFetchAndSearch(t *testing.T) {
 		t.Errorf("expected ErrNotFound, got %v", err)
 	}
 }
+
+func TestFetchLive(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping online test in -short mode")
+	}
+	p := New()
+	const u = "https://filmnet.ir/contents/scnA7yr"
+	m, err := p.Fetch(context.Background(), u, metanfo.MediaTypeAny)
+	if err != nil {
+		t.Fatalf("Fetch(%q) failed: %v", u, err)
+	}
+	if m.Title == "" || m.IDs["filmnet"] == "" || len(m.Cast) == 0 {
+		t.Errorf("incomplete media for %q: Title=%q IDs=%v Cast=%d", u, m.Title, m.IDs, len(m.Cast))
+	}
+}

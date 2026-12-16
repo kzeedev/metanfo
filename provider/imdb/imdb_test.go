@@ -15,6 +15,9 @@ func TestCanHandleID(t *testing.T) {
 		id   string
 		want bool
 	}{
+		{"tt0133093", true},
+		{"tt0468569", true},
+		{"tt0903747", true},
 		{"tt1375666", true},
 		{"https://www.imdb.com/title/tt1375666/", true},
 		{"https://imdb.com/title/tt0944947/?ref_=fn_al_tt_1", true},

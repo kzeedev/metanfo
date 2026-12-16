@@ -159,3 +159,25 @@ func TestSearchDIDRefreshAndErrors(t *testing.T) {
 		t.Errorf("expected ErrNotFound, got %v", err)
 	}
 }
+
+func TestFetchLive(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping online test in -short mode")
+	}
+	p := New()
+	urls := []string{
+		"https://www.sheyda.tv/p/0556146d4b9",
+		"https://www.sheyda.tv/p/27ff1af0bfb",
+	}
+	for _, u := range urls {
+		t.Run(u, func(t *testing.T) {
+			m, err := p.Fetch(context.Background(), u, metanfo.MediaTypeAny)
+			if err != nil {
+				t.Fatalf("Fetch(%q) failed: %v", u, err)
+			}
+			if m.Title == "" || m.IDs["sheyda"] == "" {
+				t.Errorf("incomplete media for %q: Title=%q IDs=%v", u, m.Title, m.IDs)
+			}
+		})
+	}
+}

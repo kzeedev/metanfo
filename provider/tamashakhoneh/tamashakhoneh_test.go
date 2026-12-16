@@ -129,3 +129,28 @@ func TestFetchAndSearch(t *testing.T) {
 		t.Errorf("expected ErrNotFound, got %v", err)
 	}
 }
+
+func TestFetchLive(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping online test in -short mode")
+	}
+	p := New()
+	cases := []struct {
+		url      string
+		wantType metanfo.MediaType
+	}{
+		{"https://tmk.ir/series/100849", metanfo.MediaTypeTVShow},
+		{"https://tmk.ir/movies/10032880", metanfo.MediaTypeMovie},
+	}
+	for _, tc := range cases {
+		t.Run(tc.url, func(t *testing.T) {
+			m, err := p.Fetch(context.Background(), tc.url, metanfo.MediaTypeAny)
+			if err != nil {
+				t.Fatalf("Fetch(%q) failed: %v", tc.url, err)
+			}
+			if m.Title == "" || m.IDs["tamashakhoneh"] == "" || m.Type != tc.wantType {
+				t.Errorf("unexpected media for %q: Title=%q Type=%q IDs=%v", tc.url, m.Title, m.Type, m.IDs)
+			}
+		})
+	}
+}

@@ -172,3 +172,25 @@ func TestSearch(t *testing.T) {
 		t.Fatalf("Search movie = %#v, %v", moviesOnly, err)
 	}
 }
+
+func TestFetchLive(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping online test in -short mode")
+	}
+	p := New()
+	urls := []string{
+		"https://anilist.co/anime/154587",
+		"https://anilist.co/anime/16498",
+	}
+	for _, u := range urls {
+		t.Run(u, func(t *testing.T) {
+			m, err := p.Fetch(context.Background(), u, metanfo.MediaTypeAny)
+			if err != nil {
+				t.Fatalf("Fetch(%q) failed: %v", u, err)
+			}
+			if m.Title == "" || m.IDs["anilist"] == "" || len(m.Cast) == 0 {
+				t.Errorf("incomplete media for %q: Title=%q IDs=%v Cast=%d", u, m.Title, m.IDs, len(m.Cast))
+			}
+		})
+	}
+}

@@ -100,3 +100,18 @@ func TestFetchAndSearchDisabled(t *testing.T) {
 		t.Errorf("expected ErrNotFound, got %v", err)
 	}
 }
+
+func TestFetchLive(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping online test in -short mode")
+	}
+	p := New()
+	const u = "https://telewebion.ir/product/0xc847d4c"
+	m, err := p.Fetch(context.Background(), u, metanfo.MediaTypeAny)
+	if err != nil {
+		t.Fatalf("Fetch(%q) failed: %v", u, err)
+	}
+	if m.Title == "" || m.IDs["telewebion"] == "" {
+		t.Errorf("incomplete media for %q: Title=%q IDs=%v", u, m.Title, m.IDs)
+	}
+}

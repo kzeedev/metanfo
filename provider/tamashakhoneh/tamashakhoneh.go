@@ -423,13 +423,23 @@ func splitCasts(casts []castItem) (directors []string, cast []metanfo.Person) {
 			directors = append(directors, name)
 		}
 
+		role := firstNonEmpty(roleFa, c.CastRole.En)
+		if role == "" {
+			switch c.Role {
+			case 1:
+				role = "کارگردان"
+			case 0:
+				role = "بازیگر"
+			}
+		}
+
 		thumb := strings.TrimSpace(c.ProfilePicture)
 		if strings.HasSuffix(thumb, "/casts/000000") {
 			thumb = ""
 		}
 		cast = append(cast, metanfo.Person{
 			Name:  name,
-			Role:  firstNonEmpty(roleFa, c.CastRole.En),
+			Role:  role,
 			Thumb: thumb,
 		})
 	}

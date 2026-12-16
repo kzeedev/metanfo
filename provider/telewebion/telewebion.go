@@ -232,9 +232,9 @@ func (p *Provider) resolveImage(ref string) string {
 	return p.imageBaseURL + "/" + ref + "/default"
 }
 
-func (p *Provider) extractCast(groups ...[]castEntry) []metanfo.Person {
+func (p *Provider) extractCast(actors, directors []castEntry) []metanfo.Person {
 	var out []metanfo.Person
-	for _, items := range groups {
+	appendGroup := func(items []castEntry, fallbackRole string) {
 		for _, item := range items {
 			name := strings.TrimSpace(item.Person.Title)
 			if name == "" {
@@ -246,11 +246,13 @@ func (p *Provider) extractCast(groups ...[]castEntry) []metanfo.Person {
 			}
 			out = append(out, metanfo.Person{
 				Name:  name,
-				Role:  strings.TrimSpace(item.Role.Title),
+				Role:  firstNonEmpty(item.Role.Title, fallbackRole),
 				Thumb: thumb,
 			})
 		}
 	}
+	appendGroup(actors, "بازیگر")
+	appendGroup(directors, "کارگردان")
 	return out
 }
 

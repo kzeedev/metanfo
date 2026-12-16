@@ -127,7 +127,11 @@ func (p *Provider) Fetch(ctx context.Context, id string, mediaType metanfo.Media
 	}
 
 	genres, countries := splitCategories(d.Categories)
-	directors, cast := splitArtists(d.Artists)
+	artists := d.Artists
+	if len(artists) == 0 && d.ID != "" {
+		artists = p.fetchArtists(ctx, d.ID)
+	}
+	directors, cast := splitArtists(artists)
 
 	return &metanfo.Media{
 		IDs:           ids,
@@ -192,6 +196,15 @@ func (p *Provider) Search(ctx context.Context, query string, mediaType metanfo.M
 	}
 
 	return results, nil
+}
+
+func (p *Provider) fetchArtists(ctx context.Context, contentUUID string) []artistItem {
+	endpoint := fmt.Sprintf("%s/video-contents/%s/artists", p.baseURL, url.PathEscape(contentUUID))
+	var raw artistsResponse
+	if err := p.get(ctx, endpoint, &raw); err != nil {
+		return nil
+	}
+	return raw.Data
 }
 
 func (p *Provider) get(ctx context.Context, endpoint string, out any) error {
@@ -274,21 +287,31 @@ func splitCategories(cats []categoryGroup) (genres, countries []string) {
 
 func splitArtists(artists []artistItem) (directors []string, cast []metanfo.Person) {
 	for _, a := range artists {
-		name := strings.TrimSpace(a.Person.Name)
+		name := firstNonEmpty(a.Person.Name, a.Person.NameEn)
 		if name == "" {
 			continue
 		}
-		role := strings.TrimSpace(a.Role.Type)
-		if strings.EqualFold(role, "director") {
+		roleType := strings.TrimSpace(a.Role.Type)
+		role := firstNonEmpty(a.PersonRole.Title, a.Role.Title, roleType)
+		if strings.EqualFold(roleType, "director") || strings.EqualFold(role, "director") || strings.Contains(role, "کارگردان") {
 			directors = append(directors, name)
 		}
 		cast = append(cast, metanfo.Person{
 			Name:  name,
 			Role:  role,
-			Thumb: strings.TrimSpace(a.Person.Image.Path),
+			Thumb: firstNonEmpty(a.Person.AvatarImage.Path, a.Person.Image.Path),
 		})
 	}
 	return directors, cast
+}
+
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if trimmed := strings.TrimSpace(v); trimmed != "" {
+			return trimmed
+		}
+	}
+	return ""
 }
 
 type imageRef struct {
@@ -302,14 +325,24 @@ type categoryGroup struct {
 	} `json:"items"`
 }
 
+type artistRole struct {
+	Type  string `json:"type"`
+	Title string `json:"title"`
+}
+
 type artistItem struct {
-	Role struct {
-		Type string `json:"type"`
-	} `json:"role"`
-	Person struct {
-		Name  string   `json:"name"`
-		Image imageRef `json:"image"`
+	Role       artistRole `json:"role"`
+	PersonRole artistRole `json:"person_role"`
+	Person     struct {
+		Name        string   `json:"name"`
+		NameEn      string   `json:"name_en"`
+		Image       imageRef `json:"image"`
+		AvatarImage imageRef `json:"avatar_image"`
 	} `json:"person"`
+}
+
+type artistsResponse struct {
+	Data []artistItem `json:"data"`
 }
 
 type videoContentItem struct {

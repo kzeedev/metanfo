@@ -71,7 +71,7 @@ func TestFetchAndSearch(t *testing.T) {
 					"casts": [
 						{"role": 1, "fullname_fa": "فرید کلهر", "cast_role": {"fa": "کارگردان", "en": "Director"}},
 						{"role": 0, "fullname_fa": "حامد کمیلی", "profile_picture": "https://api.tamashakhoneh.ir/assets/casts/134565", "cast_role": {"fa": "بازیگر", "en": "Actor"}},
-						{"role": 0, "fullname_fa": "بدون عکس", "profile_picture": "https://api.tamashakhoneh.ir/assets/casts/000000", "cast_role": {"fa": "بازیگر", "en": "Actor"}}
+						{"role": 0, "fullname_fa": "بدون عکس", "profile_picture": "https://api.tamashakhoneh.ir/assets/casts/000000"}
 					]
 				}
 			}`))
@@ -94,8 +94,8 @@ func TestFetchAndSearch(t *testing.T) {
 	if m.Type != metanfo.MediaTypeMovie || m.IDs["imdb"] != "tt3184622" || len(m.Genres) != 1 || len(m.Countries) != 1 {
 		t.Errorf("unexpected movie: %#v", m)
 	}
-	if len(m.Directors) != 1 || len(m.Cast) != 3 || m.Cast[2].Thumb != "" {
-		t.Errorf("expected full cast with placeholder thumb stripped: Directors=%#v Cast=%#v", m.Directors, m.Cast)
+	if len(m.Directors) != 1 || len(m.Cast) != 3 || m.Cast[2].Thumb != "" || m.Cast[2].Role != "بازیگر" {
+		t.Errorf("expected full cast with fallback role and placeholder thumb stripped: Directors=%#v Cast=%#v", m.Directors, m.Cast)
 	}
 
 	s, err := p.Fetch(context.Background(), "tmk:104331", "")

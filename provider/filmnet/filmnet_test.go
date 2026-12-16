@@ -35,29 +35,31 @@ func TestFetchAndSearch(t *testing.T) {
 		case "/video-contents/ab12":
 			_, _ = w.Write([]byte(`{
 				"data": {
-					"video_content": {
-						"short_id": "ab12",
-						"title": "پوست شیر",
-						"original_name": "The Lion Skin",
-						"summary": "خلاصه سریال",
-						"year": 1401,
-						"duration": "01:05:00",
-						"rate": 8.5,
-						"imdb_id": "tt2222222",
-						"type": "series",
-						"poster_image": {"path": "https://img/p.jpg"},
-						"cover_image": {"path": "https://img/c.jpg"},
-						"logo_image": {"path": "https://img/l.png"},
-						"categories": [
-							{"type": "genre", "items": [{"title": "درام"}]},
-							{"type": "territory", "items": [{"title": "ایران"}]}
-						],
-						"artists": [
-							{"role": {"type": "director"}, "person": {"name": "جمشید محمودی"}},
-							{"role": {"type": "actor"}, "person": {"name": "هادی حجازی فر", "image": {"path": "https://img/a1.jpg"}}}
-						]
-					}
+					"id": "uuid-ab12",
+					"short_id": "ab12",
+					"title": "پوست شیر",
+					"original_name": "The Lion Skin",
+					"summary": "خلاصه سریال",
+					"year": 1401,
+					"duration": "01:05:00",
+					"rate": 8.5,
+					"imdb_id": "tt2222222",
+					"type": "series",
+					"poster_image": {"path": "https://img/p.jpg"},
+					"cover_image": {"path": "https://img/c.jpg"},
+					"logo_image": {"path": "https://img/l.png"},
+					"categories": [
+						{"type": "genre", "items": [{"title": "درام"}]},
+						{"type": "territory", "items": [{"title": "ایران"}]}
+					]
 				}
+			}`))
+		case "/video-contents/uuid-ab12/artists":
+			_, _ = w.Write([]byte(`{
+				"data": [
+					{"person_role": {"title": "کارگردان"}, "person": {"name": "جمشید محمودی", "avatar_image": {"path": "https://img/dir.jpg"}}},
+					{"person_role": {"title": "بازیگر"}, "person": {"name": "هادی حجازی فر", "avatar_image": {"path": "https://img/a1.jpg"}}}
+				]
 			}`))
 		case "/video-contents":
 			if r.URL.Query().Get("query") == "array" {
@@ -95,7 +97,7 @@ func TestFetchAndSearch(t *testing.T) {
 	if m.Runtime != 65 || m.Rating != 8.5 || len(m.Genres) != 1 || len(m.Countries) != 1 {
 		t.Errorf("unexpected fields: Runtime=%d Rating=%v Genres=%v Countries=%v", m.Runtime, m.Rating, m.Genres, m.Countries)
 	}
-	if len(m.Directors) != 1 || len(m.Cast) != 2 || m.Cast[1].Thumb != "https://img/a1.jpg" {
+	if len(m.Directors) != 1 || m.Directors[0] != "جمشید محمودی" || len(m.Cast) != 2 || m.Cast[0].Role != "کارگردان" || m.Cast[1].Role != "بازیگر" || m.Cast[1].Thumb != "https://img/a1.jpg" {
 		t.Errorf("Directors=%#v Cast=%#v", m.Directors, m.Cast)
 	}
 

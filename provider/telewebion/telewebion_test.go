@@ -86,7 +86,7 @@ func TestFetchAndSearchDisabled(t *testing.T) {
 		m.Artworks.ClearLogo != "https://legacy.cdn/logos/logo.png" {
 		t.Errorf("Artworks = %#v", m.Artworks)
 	}
-	if len(m.Directors) != 1 || len(m.Cast) != 2 || m.Cast[0].Thumb != "https://legacy.cdn/casts/a1.jpg" {
+	if len(m.Directors) != 1 || len(m.Cast) != 2 || m.Cast[0].Role != "بازیگر" || m.Cast[0].Thumb != "https://legacy.cdn/casts/a1.jpg" || m.Cast[1].Role != "کارگردان" {
 		t.Errorf("Directors=%#v Cast=%#v", m.Directors, m.Cast)
 	}
 

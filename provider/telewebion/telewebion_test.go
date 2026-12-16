@@ -86,8 +86,8 @@ func TestFetchAndSearchDisabled(t *testing.T) {
 		m.Artworks.ClearLogo != "https://legacy.cdn/logos/logo.png" {
 		t.Errorf("Artworks = %#v", m.Artworks)
 	}
-	if len(m.Actors) != 1 || m.Actors[0].Thumb != "https://legacy.cdn/casts/a1.jpg" {
-		t.Errorf("Actors = %#v", m.Actors)
+	if len(m.Directors) != 1 || len(m.Cast) != 2 || m.Cast[0].Thumb != "https://legacy.cdn/casts/a1.jpg" {
+		t.Errorf("Directors=%#v Cast=%#v", m.Directors, m.Cast)
 	}
 
 	if _, err := p.Search(context.Background(), "q", ""); !errors.Is(err, ErrSearchDisabled) {

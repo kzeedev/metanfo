@@ -279,14 +279,14 @@ func runFetch(ctx context.Context, args []string) error {
 		printSavedArtwork("ClearLogo", res.ClearLogo)
 		printSavedArtwork("Banner", res.Banner)
 
-		savedActors := 0
-		for _, p := range res.Actors {
+		savedCast := 0
+		for _, p := range res.Cast {
 			if p != "" {
-				savedActors++
+				savedCast++
 			}
 		}
-		if savedActors > 0 {
-			fmt.Printf("Saved %d crew photos: %s\n", savedActors, filepath.Join(outDir, ".actors"))
+		if savedCast > 0 {
+			fmt.Printf("Saved %d crew photos: %s\n", savedCast, filepath.Join(outDir, ".actors"))
 		}
 	}
 	if dlErr != nil {
@@ -315,12 +315,12 @@ func runFetch(ctx context.Context, args []string) error {
 	return nil
 }
 
-// applyLocalMediaPaths replaces media artwork and actor thumb URLs with local paths relative to nfoDir.
+// applyLocalMediaPaths replaces media artwork and cast thumb URLs with local paths relative to nfoDir.
 func applyLocalMediaPaths(nfoDir string, media *metanfo.Media, res *artwork.Result) {
 	if res == nil {
 		media.Artworks = metanfo.Artworks{}
-		for i := range media.Actors {
-			media.Actors[i].Thumb = ""
+		for i := range media.Cast {
+			media.Cast[i].Thumb = ""
 		}
 		return
 	}
@@ -331,11 +331,11 @@ func applyLocalMediaPaths(nfoDir string, media *metanfo.Media, res *artwork.Resu
 		ClearLogo: localArtworkPath(nfoDir, res.ClearLogo),
 		Banner:    localArtworkPath(nfoDir, res.Banner),
 	}
-	for i := range media.Actors {
-		if i < len(res.Actors) {
-			media.Actors[i].Thumb = localArtworkPath(nfoDir, res.Actors[i])
+	for i := range media.Cast {
+		if i < len(res.Cast) {
+			media.Cast[i].Thumb = localArtworkPath(nfoDir, res.Cast[i])
 		} else {
-			media.Actors[i].Thumb = ""
+			media.Cast[i].Thumb = ""
 		}
 	}
 }

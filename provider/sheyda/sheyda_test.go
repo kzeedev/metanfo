@@ -101,8 +101,8 @@ func TestFetchMovieAndRoles(t *testing.T) {
 	if didCalls.Load() != 1 || m.Type != metanfo.MediaTypeMovie || m.Rating != 8.7 || m.Runtime != 176 {
 		t.Errorf("unexpected fetch result: didCalls=%d media=%#v", didCalls.Load(), m)
 	}
-	if len(m.Actors) != 1 || m.Actors[0].Role != "بروس وین" {
-		t.Errorf("Actors = %#v", m.Actors)
+	if len(m.Directors) != 1 || len(m.Cast) != 2 || m.Cast[1].Role != "بروس وین" {
+		t.Errorf("Directors=%#v Cast=%#v", m.Directors, m.Cast)
 	}
 }
 

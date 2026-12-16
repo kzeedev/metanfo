@@ -62,6 +62,9 @@ const (
           name {
             full
           }
+          image {
+            large
+          }
         }
       }
     }
@@ -230,7 +233,7 @@ func (p *Provider) Fetch(ctx context.Context, id string, mediaType metanfo.Media
 		Genres:        trimStrings(m.Genres),
 		Countries:     countries,
 		Directors:     extractDirectors(m.Staff.Edges),
-		Actors:        extractActors(m.Characters.Edges),
+		Cast:          extractCast(m.Characters.Edges, m.Staff.Edges),
 		Artworks: metanfo.Artworks{
 			Poster: firstNonEmpty(m.CoverImage.ExtraLarge, m.CoverImage.Large),
 			Fanart: banner,
@@ -428,29 +431,36 @@ func extractDirectors(edges []staffEdge) []string {
 	return out
 }
 
-func extractActors(edges []characterEdge) []metanfo.Actor {
-	var out []metanfo.Actor
+func extractCast(charEdges []characterEdge, staffEdges []staffEdge) []metanfo.Person {
+	var out []metanfo.Person
 	seen := make(map[string]struct{})
-	for _, e := range edges {
+	add := func(name, role, thumb string) {
+		name = strings.TrimSpace(name)
+		if name == "" {
+			return
+		}
+		role = strings.TrimSpace(role)
+		key := name + "\x00" + role
+		if _, dup := seen[key]; dup {
+			return
+		}
+		seen[key] = struct{}{}
+		out = append(out, metanfo.Person{
+			Name:  name,
+			Role:  role,
+			Thumb: strings.TrimSpace(thumb),
+		})
+	}
+
+	for _, e := range charEdges {
 		if len(e.VoiceActors) == 0 {
 			continue
 		}
 		va := e.VoiceActors[0]
-		name := strings.TrimSpace(va.Name.Full)
-		if name == "" {
-			continue
-		}
-		charName := strings.TrimSpace(e.Node.Name.Full)
-		key := name + "\x00" + charName
-		if _, dup := seen[key]; dup {
-			continue
-		}
-		seen[key] = struct{}{}
-		out = append(out, metanfo.Actor{
-			Name:  name,
-			Role:  charName,
-			Thumb: strings.TrimSpace(va.Image.Large),
-		})
+		add(va.Name.Full, e.Node.Name.Full, va.Image.Large)
+	}
+	for _, e := range staffEdges {
+		add(e.Node.Name.Full, e.Role, e.Node.Image.Large)
 	}
 	return out
 }
@@ -498,6 +508,9 @@ type staffEdge struct {
 		Name struct {
 			Full string `json:"full"`
 		} `json:"name"`
+		Image struct {
+			Large string `json:"large"`
+		} `json:"image"`
 	} `json:"node"`
 }
 

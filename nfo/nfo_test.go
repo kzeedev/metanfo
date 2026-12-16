@@ -27,7 +27,7 @@ func TestMarshalMovie(t *testing.T) {
 		Genres:        []string{"Action", "Sci-Fi"},
 		Countries:     []string{"United States"},
 		Directors:     []string{"Christopher Nolan"},
-		Actors: []metanfo.Actor{
+		Cast: []metanfo.Person{
 			{Name: "Leonardo DiCaprio", Role: "Cobb", Thumb: ".actors/Leonardo_DiCaprio.jpg"},
 			{Name: "", Role: "Ignored"},
 		},
@@ -71,7 +71,7 @@ func TestMarshalMovie(t *testing.T) {
 		}
 	}
 	if strings.Contains(xmlStr, "Ignored") {
-		t.Errorf("expected actor with empty name to be omitted")
+		t.Errorf("expected cast member with empty name to be omitted")
 	}
 }
 

@@ -179,7 +179,7 @@ func (p *Provider) Fetch(ctx context.Context, id string, mediaType metanfo.Media
 		Genres:        extractMetaTitles(c.Genres),
 		Countries:     extractMetaTitles(c.Countries),
 		Directors:     extractCastNames(c.Director),
-		Actors:        p.extractActors(c.Actors),
+		Cast:          p.extractCast(c.Actors, c.Director),
 		Artworks: metanfo.Artworks{
 			Poster:    p.resolveImage(posterRef),
 			Fanart:    p.resolveImage(fanartRef),
@@ -232,24 +232,24 @@ func (p *Provider) resolveImage(ref string) string {
 	return p.imageBaseURL + "/" + ref + "/default"
 }
 
-func (p *Provider) extractActors(items []castEntry) []metanfo.Actor {
-	if len(items) == 0 {
-		return nil
-	}
-	out := make([]metanfo.Actor, 0, len(items))
-	for _, item := range items {
-		name := strings.TrimSpace(item.Person.Title)
-		if name == "" {
-			continue
+func (p *Provider) extractCast(groups ...[]castEntry) []metanfo.Person {
+	var out []metanfo.Person
+	for _, items := range groups {
+		for _, item := range items {
+			name := strings.TrimSpace(item.Person.Title)
+			if name == "" {
+				continue
+			}
+			var thumb string
+			if item.Person.Image != nil {
+				thumb = p.resolveImage(*item.Person.Image)
+			}
+			out = append(out, metanfo.Person{
+				Name:  name,
+				Role:  strings.TrimSpace(item.Role.Title),
+				Thumb: thumb,
+			})
 		}
-		var thumb string
-		if item.Person.Image != nil {
-			thumb = p.resolveImage(*item.Person.Image)
-		}
-		out = append(out, metanfo.Actor{
-			Name:  name,
-			Thumb: thumb,
-		})
 	}
 	return out
 }

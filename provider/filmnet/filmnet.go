@@ -127,7 +127,7 @@ func (p *Provider) Fetch(ctx context.Context, id string, mediaType metanfo.Media
 	}
 
 	genres, countries := splitCategories(d.Categories)
-	directors, actors := splitArtists(d.Artists)
+	directors, cast := splitArtists(d.Artists)
 
 	return &metanfo.Media{
 		IDs:           ids,
@@ -141,7 +141,7 @@ func (p *Provider) Fetch(ctx context.Context, id string, mediaType metanfo.Media
 		Genres:        genres,
 		Countries:     countries,
 		Directors:     directors,
-		Actors:        actors,
+		Cast:          cast,
 		Artworks: metanfo.Artworks{
 			Poster:    strings.TrimSpace(d.PosterImage.Path),
 			Fanart:    strings.TrimSpace(d.CoverImage.Path),
@@ -272,24 +272,23 @@ func splitCategories(cats []categoryGroup) (genres, countries []string) {
 	return genres, countries
 }
 
-func splitArtists(artists []artistItem) (directors []string, actors []metanfo.Actor) {
+func splitArtists(artists []artistItem) (directors []string, cast []metanfo.Person) {
 	for _, a := range artists {
 		name := strings.TrimSpace(a.Person.Name)
 		if name == "" {
 			continue
 		}
-		role := strings.ToLower(strings.TrimSpace(a.Role.Type))
-		switch role {
-		case "director":
+		role := strings.TrimSpace(a.Role.Type)
+		if strings.EqualFold(role, "director") {
 			directors = append(directors, name)
-		case "actor", "cast":
-			actors = append(actors, metanfo.Actor{
-				Name:  name,
-				Thumb: strings.TrimSpace(a.Person.Image.Path),
-			})
 		}
+		cast = append(cast, metanfo.Person{
+			Name:  name,
+			Role:  role,
+			Thumb: strings.TrimSpace(a.Person.Image.Path),
+		})
 	}
-	return directors, actors
+	return directors, cast
 }
 
 type imageRef struct {

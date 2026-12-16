@@ -19,7 +19,7 @@ type Movie struct {
 	Genres        []string   `xml:"genre,omitempty"`
 	Countries     []string   `xml:"country,omitempty"`
 	Directors     []string   `xml:"director,omitempty"`
-	Actors        []Actor    `xml:"actor,omitempty"`
+	Cast          []Person   `xml:"actor,omitempty"`
 	Thumbs        []Thumb    `xml:"thumb,omitempty"`
 	Fanart        *Fanart    `xml:"fanart,omitempty"`
 }
@@ -37,7 +37,7 @@ func FromMovie(m *metanfo.Media) *Movie {
 		Genres:        m.Genres,
 		Countries:     m.Countries,
 		Directors:     m.Directors,
-		Actors:        buildActors(m.Actors),
+		Cast:          buildCast(m.Cast),
 		Thumbs:        buildThumbs(m.Artworks),
 		Fanart:        buildFanart(m.Artworks.Fanart),
 	}

@@ -95,8 +95,8 @@ func TestFetchAndSearch(t *testing.T) {
 	if m.Runtime != 65 || m.Rating != 8.5 || len(m.Genres) != 1 || len(m.Countries) != 1 {
 		t.Errorf("unexpected fields: Runtime=%d Rating=%v Genres=%v Countries=%v", m.Runtime, m.Rating, m.Genres, m.Countries)
 	}
-	if len(m.Directors) != 1 || len(m.Actors) != 1 || m.Actors[0].Thumb != "https://img/a1.jpg" {
-		t.Errorf("Directors=%#v Actors=%#v", m.Directors, m.Actors)
+	if len(m.Directors) != 1 || len(m.Cast) != 2 || m.Cast[1].Thumb != "https://img/a1.jpg" {
+		t.Errorf("Directors=%#v Cast=%#v", m.Directors, m.Cast)
 	}
 
 	res, err := p.Search(context.Background(), "پوست", metanfo.MediaTypeTVShow)

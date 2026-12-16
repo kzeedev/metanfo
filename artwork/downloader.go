@@ -35,13 +35,13 @@ type Downloader struct {
 	userAgent  string
 }
 
-// Result holds the local file paths of artworks and actor/crew photos saved by Download or DownloadPrefixed.
+// Result holds the local file paths of artworks and cast/crew photos saved by Download or DownloadPrefixed.
 type Result struct {
 	Poster    string
 	Fanart    string
 	ClearLogo string
 	Banner    string
-	Actors    []string
+	Cast      []string
 }
 
 // New creates a Downloader with default HTTP, size limit, and user-agent settings.
@@ -86,13 +86,13 @@ func WithUserAgent(ua string) Option {
 	}
 }
 
-// Download saves all available media artworks into dir and crew/actor photos into "<dir>/.actors".
+// Download saves all available media artworks into dir and cast/crew photos into "<dir>/.actors".
 func (d *Downloader) Download(ctx context.Context, dir string, media *metanfo.Media) (*Result, error) {
 	return d.DownloadPrefixed(ctx, dir, "", media)
 }
 
 // DownloadPrefixed downloads all available media artworks into dir (optionally prefixed with "<prefix>-")
-// and available crew/actor portrait photos into "<dir>/.actors". Partial results are returned even if some
+// and available cast/crew portrait photos into "<dir>/.actors". Partial results are returned even if some
 // downloads fail.
 func (d *Downloader) DownloadPrefixed(ctx context.Context, dir, prefix string, media *metanfo.Media) (*Result, error) {
 	if media == nil {
@@ -109,7 +109,7 @@ func (d *Downloader) DownloadPrefixed(ctx context.Context, dir, prefix string, m
 	}
 
 	res := &Result{
-		Actors: make([]string, len(media.Actors)),
+		Cast: make([]string, len(media.Cast)),
 	}
 
 	var (
@@ -144,15 +144,15 @@ func (d *Downloader) DownloadPrefixed(ctx context.Context, dir, prefix string, m
 	addArtworkJob("banner", media.Artworks.Banner, ".jpg", &res.Banner)
 
 	actorsDir := filepath.Join(dir, actorsDirName)
-	usedNames := make(map[string]int, len(media.Actors))
-	for i, a := range media.Actors {
-		thumbURL := strings.TrimSpace(a.Thumb)
+	usedNames := make(map[string]int, len(media.Cast))
+	for i, person := range media.Cast {
+		thumbURL := strings.TrimSpace(person.Thumb)
 		if thumbURL == "" {
 			continue
 		}
-		base := sanitizeFilename(a.Name)
+		base := sanitizeFilename(person.Name)
 		if base == "" {
-			base = fmt.Sprintf("actor_%d", i+1)
+			base = fmt.Sprintf("person_%d", i+1)
 		}
 		key := strings.ToLower(base)
 		usedNames[key]++
@@ -161,12 +161,12 @@ func (d *Downloader) DownloadPrefixed(ctx context.Context, dir, prefix string, m
 		}
 		needActorsDir = true
 		jobs = append(jobs, job{
-			label:      fmt.Sprintf("actor %q", a.Name),
+			label:      fmt.Sprintf("cast %q", person.Name),
 			dir:        actorsDir,
 			baseName:   base,
 			rawURL:     thumbURL,
 			defaultExt: ".jpg",
-			target:     &res.Actors[i],
+			target:     &res.Cast[i],
 		})
 	}
 

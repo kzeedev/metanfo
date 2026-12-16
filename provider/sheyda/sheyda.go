@@ -275,7 +275,7 @@ func (p *Provider) Fetch(ctx context.Context, id string, mediaType metanfo.Media
 	}
 
 	roleByID, roleByName := p.fetchArtistRoles(ctx, prog.ID)
-	directors, actors := splitCast(payload.Data.Cast, roleByID, roleByName)
+	directors, cast := splitCast(payload.Data.Cast, roleByID, roleByName)
 
 	return &metanfo.Media{
 		IDs:           ids,
@@ -289,7 +289,7 @@ func (p *Provider) Fetch(ctx context.Context, id string, mediaType metanfo.Media
 		Runtime:       runtime,
 		Genres:        genres,
 		Directors:     directors,
-		Actors:        actors,
+		Cast:          cast,
 		Artworks: metanfo.Artworks{
 			Poster:    strings.TrimSpace(prog.PortraitImagePath),
 			Fanart:    firstNonEmpty(prog.LandscapeImagePath, prog.BannerImagePath),
@@ -530,35 +530,35 @@ func extractGenres(tags []tagItem) []string {
 	return out
 }
 
-func splitCast(groups []castGroup, roleByID, roleByName map[string]string) (directors []string, actors []metanfo.Actor) {
+func splitCast(groups []castGroup, roleByID, roleByName map[string]string) (directors []string, cast []metanfo.Person) {
 	for _, g := range groups {
 		role := strings.ToUpper(strings.TrimSpace(g.Role))
-		switch {
-		case role == "DIRECTOR" || strings.Contains(g.Name, "کارگردان"):
-			for _, a := range g.Artists {
-				if name := strings.TrimSpace(a.FullName); name != "" {
-					directors = append(directors, name)
-				}
+		isDirector := role == "DIRECTOR" || strings.Contains(g.Name, "کارگردان")
+		groupRole := firstNonEmpty(g.Name, g.Role)
+
+		for _, a := range g.Artists {
+			name := strings.TrimSpace(a.FullName)
+			if name == "" {
+				continue
 			}
-		case role == "PERFORMER" || role == "ACTOR" || strings.Contains(g.Name, "بازیگر"):
-			for _, a := range g.Artists {
-				name := strings.TrimSpace(a.FullName)
-				if name == "" {
-					continue
-				}
-				charRole := roleByID[strings.TrimSpace(a.ID)]
-				if charRole == "" {
-					charRole = roleByName[name]
-				}
-				actors = append(actors, metanfo.Actor{
-					Name:  name,
-					Role:  charRole,
-					Thumb: strings.TrimSpace(a.ImagePath),
-				})
+			if isDirector {
+				directors = append(directors, name)
 			}
+			personRole := roleByID[strings.TrimSpace(a.ID)]
+			if personRole == "" {
+				personRole = roleByName[name]
+			}
+			if personRole == "" {
+				personRole = groupRole
+			}
+			cast = append(cast, metanfo.Person{
+				Name:  name,
+				Role:  personRole,
+				Thumb: strings.TrimSpace(a.ImagePath),
+			})
 		}
 	}
-	return directors, actors
+	return directors, cast
 }
 
 type graphQLRequest struct {

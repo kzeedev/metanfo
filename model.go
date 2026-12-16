@@ -14,12 +14,12 @@ type Media struct {
 	Genres        []string
 	Countries     []string
 	Directors     []string
-	Actors        []Actor
+	Cast          []Person
 	Artworks      Artworks
 }
 
-// Actor represents a cast member and their optional character role and portrait URL.
-type Actor struct {
+// Person represents a cast or crew member and their optional role and portrait URL.
+type Person struct {
 	Name  string
 	Role  string
 	Thumb string

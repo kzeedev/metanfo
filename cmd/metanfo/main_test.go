@@ -43,17 +43,17 @@ func TestApplyLocalMediaPaths(t *testing.T) {
 			Poster: "https://example.com/poster.jpg",
 			Fanart: "https://example.com/fanart.jpg",
 		},
-		Actors: []metanfo.Actor{
-			{Name: "Actor One", Thumb: "https://example.com/a1.jpg"},
-			{Name: "Actor Two", Thumb: "https://example.com/a2.jpg"},
+		Cast: []metanfo.Person{
+			{Name: "Person One", Thumb: "https://example.com/a1.jpg"},
+			{Name: "Person Two", Thumb: "https://example.com/a2.jpg"},
 		},
 	}
 
 	res := &artwork.Result{
 		Poster: filepath.Join(dir, "poster.jpg"),
 		Fanart: "",
-		Actors: []string{
-			filepath.Join(dir, ".actors", "Actor_One.jpg"),
+		Cast: []string{
+			filepath.Join(dir, ".actors", "Person_One.jpg"),
 			"",
 		},
 	}
@@ -66,11 +66,11 @@ func TestApplyLocalMediaPaths(t *testing.T) {
 	if media.Artworks.Fanart != "" {
 		t.Errorf("Fanart = %q, want empty on failed download", media.Artworks.Fanart)
 	}
-	if media.Actors[0].Thumb != ".actors/Actor_One.jpg" {
-		t.Errorf("Actors[0].Thumb = %q, want .actors/Actor_One.jpg", media.Actors[0].Thumb)
+	if media.Cast[0].Thumb != ".actors/Person_One.jpg" {
+		t.Errorf("Cast[0].Thumb = %q, want .actors/Person_One.jpg", media.Cast[0].Thumb)
 	}
-	if media.Actors[1].Thumb != "" {
-		t.Errorf("Actors[1].Thumb = %q, want empty", media.Actors[1].Thumb)
+	if media.Cast[1].Thumb != "" {
+		t.Errorf("Cast[1].Thumb = %q, want empty", media.Cast[1].Thumb)
 	}
 }
 

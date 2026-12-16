@@ -65,7 +65,7 @@ func TestFetchTVShowAndMovie(t *testing.T) {
 						"bannerImage": "https://img/banner.jpg",
 						"staff": {
 							"edges": [
-								{"role": "Director", "node": {"name": {"full": "Tetsurou Araki"}}},
+								{"role": "Director", "node": {"name": {"full": "Tetsurou Araki"}, "image": {"large": "https://img/staff1.jpg"}}},
 								{"role": "Art Director", "node": {"name": {"full": "Shunichiro Yoshihara"}}}
 							]
 						},
@@ -125,8 +125,8 @@ func TestFetchTVShowAndMovie(t *testing.T) {
 	if len(tv.Directors) != 1 || tv.Directors[0] != "Tetsurou Araki" {
 		t.Errorf("Directors = %#v", tv.Directors)
 	}
-	if len(tv.Actors) != 1 || tv.Actors[0].Name != "Yuuki Kaji" || tv.Actors[0].Role != "Eren Yeager" {
-		t.Errorf("Actors = %#v", tv.Actors)
+	if len(tv.Cast) != 3 || tv.Cast[0].Name != "Yuuki Kaji" || tv.Cast[0].Role != "Eren Yeager" || tv.Cast[1].Thumb != "https://img/staff1.jpg" {
+		t.Errorf("Cast = %#v", tv.Cast)
 	}
 
 	movie, err := p.Fetch(context.Background(), "al:21519", "")

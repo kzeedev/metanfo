@@ -151,21 +151,21 @@ func (p *Provider) fetchByEndpoint(ctx context.Context, id, kind string, mType m
 	rating, _ := strconv.ParseFloat(strings.TrimSpace(r.IMDb), 64)
 
 	var directors []string
-	var actors []metanfo.Actor
+	var cast []metanfo.Person
 	for _, c := range r.Casts {
 		name := strings.TrimSpace(c.CastName)
 		if name == "" {
 			continue
 		}
-		switch strings.ToLower(strings.TrimSpace(c.CastRole)) {
-		case "director":
+		role := strings.TrimSpace(c.CastRole)
+		if strings.EqualFold(role, "director") {
 			directors = append(directors, name)
-		case "actor":
-			actors = append(actors, metanfo.Actor{
-				Name:  name,
-				Thumb: p.resolveImage(c.CastImageURL),
-			})
 		}
+		cast = append(cast, metanfo.Person{
+			Name:  name,
+			Role:  role,
+			Thumb: p.resolveImage(c.CastImageURL),
+		})
 	}
 
 	return &metanfo.Media{
@@ -180,7 +180,7 @@ func (p *Provider) fetchByEndpoint(ctx context.Context, id, kind string, mType m
 		Genres:        extractCategoryNames(r.Categories),
 		Countries:     extractCountryNames(r.CountryProducers),
 		Directors:     directors,
-		Actors:        actors,
+		Cast:          cast,
 		Artworks: metanfo.Artworks{
 			Poster:    p.resolveImage(r.ImageURL),
 			Fanart:    p.resolveImage(firstNonEmpty(r.CoverLandscape, r.CoverPortrait)),

@@ -94,8 +94,8 @@ func TestFetchAndSearch(t *testing.T) {
 	if m.Type != metanfo.MediaTypeMovie || m.IDs["imdb"] != "tt3184622" || len(m.Genres) != 1 || len(m.Countries) != 1 {
 		t.Errorf("unexpected movie: %#v", m)
 	}
-	if len(m.Actors) != 2 || m.Actors[1].Thumb != "" {
-		t.Errorf("expected placeholder cast thumb stripped: %#v", m.Actors)
+	if len(m.Directors) != 1 || len(m.Cast) != 3 || m.Cast[2].Thumb != "" {
+		t.Errorf("expected full cast with placeholder thumb stripped: Directors=%#v Cast=%#v", m.Directors, m.Cast)
 	}
 
 	s, err := p.Fetch(context.Background(), "tmk:104331", "")

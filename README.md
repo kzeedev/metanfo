@@ -15,7 +15,7 @@
 ## Features
 
 - **Unified metadata model** across 9 providers (TMDB, IMDb, AniList, Filimo, Namava, FilmNet, Sheyda, Tamashakhoneh, Telewebion).
-- **Kodi / Jellyfin / Emby NFO generation** (`movie.nfo` and `tvshow.nfo`) with ratings, unique IDs, genres, countries, directors, actors, and local artwork references.
+- **Kodi / Jellyfin / Emby NFO generation** (`movie.nfo` and `tvshow.nfo`) with ratings, unique IDs, genres, countries, directors, cast/crew, and local artwork references.
 - **Automatic artwork & cast photo downloading** (`poster`, `fanart`, `clearlogo`, `banner`, and `.actors/` portraits) with local relative paths embedded directly in the generated NFO.
 - **Concurrent multi-provider search** and automatic provider routing from IDs or URLs.
 - **Proxy and timeout support** (HTTP / SOCKS5).

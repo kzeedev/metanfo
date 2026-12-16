@@ -181,7 +181,7 @@ func (p *Provider) fetchDetail(ctx context.Context, id string, mType metanfo.Med
 	votes := d.Like + d.Dislike
 	genres := p.resolveGenres(ctx, d.Genres)
 	countries := p.resolveCountries(ctx, firstNonEmpty(d.CountryCode, d.Country))
-	directors, actors := splitCasts(d.Casts)
+	directors, cast := splitCasts(d.Casts)
 
 	return &metanfo.Media{
 		IDs:           ids,
@@ -196,7 +196,7 @@ func (p *Provider) fetchDetail(ctx context.Context, id string, mType metanfo.Med
 		Genres:        genres,
 		Countries:     countries,
 		Directors:     directors,
-		Actors:        actors,
+		Cast:          cast,
 		Artworks: metanfo.Artworks{
 			Poster:    strings.TrimSpace(d.PosterPath),
 			Fanart:    strings.TrimSpace(d.CoverPath),
@@ -410,7 +410,7 @@ func extractID(raw string) (string, metanfo.MediaType) {
 	return "", ""
 }
 
-func splitCasts(casts []castItem) (directors []string, actors []metanfo.Actor) {
+func splitCasts(casts []castItem) (directors []string, cast []metanfo.Person) {
 	for _, c := range casts {
 		name := firstNonEmpty(c.FullNameFa, c.FullNameEn)
 		if name == "" {
@@ -419,21 +419,21 @@ func splitCasts(casts []castItem) (directors []string, actors []metanfo.Actor) {
 		roleEn := strings.ToLower(strings.TrimSpace(c.CastRole.En))
 		roleFa := strings.TrimSpace(c.CastRole.Fa)
 
-		switch {
-		case roleEn == "director" || strings.Contains(roleFa, "کارگردان") || (roleEn == "" && roleFa == "" && c.Role == 1):
+		if roleEn == "director" || strings.Contains(roleFa, "کارگردان") || (roleEn == "" && roleFa == "" && c.Role == 1) {
 			directors = append(directors, name)
-		case roleEn == "actor" || strings.Contains(roleFa, "بازیگر") || (roleEn == "" && roleFa == "" && c.Role == 0):
-			thumb := strings.TrimSpace(c.ProfilePicture)
-			if strings.HasSuffix(thumb, "/casts/000000") {
-				thumb = ""
-			}
-			actors = append(actors, metanfo.Actor{
-				Name:  name,
-				Thumb: thumb,
-			})
 		}
+
+		thumb := strings.TrimSpace(c.ProfilePicture)
+		if strings.HasSuffix(thumb, "/casts/000000") {
+			thumb = ""
+		}
+		cast = append(cast, metanfo.Person{
+			Name:  name,
+			Role:  firstNonEmpty(roleFa, c.CastRole.En),
+			Thumb: thumb,
+		})
 	}
-	return directors, actors
+	return directors, cast
 }
 
 func firstNonEmpty(vals ...string) string {

@@ -60,6 +60,10 @@ func TestFetchAndSearch(t *testing.T) {
 						{
 							"post_info": {"title": "بازیگر", "title_en": "Actor"},
 							"profile": [{"name": "لئوناردو دی کاپریو", "pic": "https://img/leo.jpg"}]
+						},
+						{
+							"post_info": {"title": "نویسنده", "title_en": "Writer"},
+							"profile": [{"name": "کریستوفر نولان", "pic": "https://img/nolan.jpg"}]
 						}
 					]
 				}
@@ -89,8 +93,8 @@ func TestFetchAndSearch(t *testing.T) {
 	if m.Year != 2010 || m.Runtime != 148 || m.Rating != 8.8 {
 		t.Errorf("Year=%d Runtime=%d Rating=%v", m.Year, m.Runtime, m.Rating)
 	}
-	if len(m.Directors) != 1 || len(m.Actors) != 1 || m.Actors[0].Thumb != "https://img/leo.jpg" {
-		t.Errorf("Directors=%#v Actors=%#v", m.Directors, m.Actors)
+	if len(m.Directors) != 1 || len(m.Cast) != 2 || m.Cast[0].Thumb != "https://img/leo.jpg" || m.Cast[1].Name != "کریستوفر نولان" {
+		t.Errorf("Directors=%#v Cast=%#v", m.Directors, m.Cast)
 	}
 
 	res, err := p.Search(context.Background(), "Inception", metanfo.MediaTypeMovie)

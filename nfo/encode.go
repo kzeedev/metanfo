@@ -35,8 +35,8 @@ type Rating struct {
 	Votes   int     `xml:"votes,omitempty"`
 }
 
-// Actor represents a cast member element in an NFO file.
-type Actor struct {
+// Person represents a cast/crew `<actor>` element in an NFO file.
+type Person struct {
 	Name  string `xml:"name"`
 	Role  string `xml:"role,omitempty"`
 	Thumb string `xml:"thumb,omitempty"`
@@ -154,20 +154,20 @@ func buildRatings(value float64, votes int) *Ratings {
 	}
 }
 
-func buildActors(actors []metanfo.Actor) []Actor {
-	if len(actors) == 0 {
+func buildCast(cast []metanfo.Person) []Person {
+	if len(cast) == 0 {
 		return nil
 	}
 
-	res := make([]Actor, 0, len(actors))
-	for _, a := range actors {
-		if a.Name == "" {
+	res := make([]Person, 0, len(cast))
+	for _, p := range cast {
+		if p.Name == "" {
 			continue
 		}
-		res = append(res, Actor{
-			Name:  a.Name,
-			Role:  a.Role,
-			Thumb: a.Thumb,
+		res = append(res, Person{
+			Name:  p.Name,
+			Role:  p.Role,
+			Thumb: p.Thumb,
 		})
 	}
 	return res

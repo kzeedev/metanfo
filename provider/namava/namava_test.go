@@ -94,8 +94,8 @@ func TestFetchAndSearch(t *testing.T) {
 	if m.Rating != 7.9 || m.Runtime != 110 || m.Artworks.Poster != "https://static.namava.ir/Content/Upload/Images/poster.jpg" {
 		t.Errorf("unexpected fields: Rating=%v Runtime=%d Poster=%q", m.Rating, m.Runtime, m.Artworks.Poster)
 	}
-	if len(m.Actors) != 1 || m.Actors[0].Thumb != "https://static.namava.ir/Content/Upload/Images/a1.jpg" {
-		t.Errorf("Actors = %#v", m.Actors)
+	if len(m.Directors) != 1 || len(m.Cast) != 2 || m.Cast[1].Thumb != "https://static.namava.ir/Content/Upload/Images/a1.jpg" {
+		t.Errorf("Directors=%#v Cast=%#v", m.Directors, m.Cast)
 	}
 
 	allRes, err := p.Search(context.Background(), "نماوا", metanfo.MediaTypeAny)

@@ -146,7 +146,7 @@ func (p *Provider) Fetch(ctx context.Context, id string, mediaType metanfo.Media
 		Genres:        extractTitles(d.Categories),
 		Countries:     extractTitles(d.Countries),
 		Directors:     extractDirectors(crew, d.Directors),
-		Actors:        extractActors(crew),
+		Cast:          extractCast(crew),
 		Artworks: metanfo.Artworks{
 			Poster:    firstNonEmpty(d.Thumbnails.MovieImgB, d.Thumbnails.MovieImgM, d.Pic.MovieImgB, d.Pic.MovieImgM),
 			Fanart:    d.Cover,
@@ -262,17 +262,17 @@ func extractDirectors(crew []crewGroup, directors []namedPerson) []string {
 	return out
 }
 
-func extractActors(crew []crewGroup) []metanfo.Actor {
-	var out []metanfo.Actor
+func extractCast(crew []crewGroup) []metanfo.Person {
+	var out []metanfo.Person
 	for _, g := range crew {
-		if strings.Contains(g.PostInfo.TitleEn, "Actor") || strings.Contains(g.PostInfo.Title, "بازیگر") {
-			for _, person := range g.Profile {
-				if name := strings.TrimSpace(person.Name); name != "" {
-					out = append(out, metanfo.Actor{
-						Name:  name,
-						Thumb: strings.TrimSpace(person.Pic),
-					})
-				}
+		role := firstNonEmpty(g.PostInfo.Title, g.PostInfo.TitleEn)
+		for _, person := range g.Profile {
+			if name := strings.TrimSpace(person.Name); name != "" {
+				out = append(out, metanfo.Person{
+					Name:  name,
+					Role:  role,
+					Thumb: strings.TrimSpace(person.Pic),
+				})
 			}
 		}
 	}

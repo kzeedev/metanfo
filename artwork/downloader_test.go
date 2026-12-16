@@ -11,7 +11,7 @@ import (
 	"github.com/kzeedev/metanfo"
 )
 
-func TestDownloadPrefixedArtworksAndActors(t *testing.T) {
+func TestDownloadPrefixedArtworksAndCast(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/poster.jpg":
@@ -36,40 +36,40 @@ func TestDownloadPrefixedArtworksAndActors(t *testing.T) {
 		Artworks: metanfo.Artworks{
 			Poster: srv.URL + "/poster.jpg",
 		},
-		Actors: []metanfo.Actor{
+		Cast: []metanfo.Person{
 			{Name: "Mone Kamishiraishi", Thumb: srv.URL + "/a1.png"},
-			{Name: "No Photo Actor", Thumb: ""},
+			{Name: "No Photo Person", Thumb: ""},
 			{Name: "Mone Kamishiraishi", Thumb: srv.URL + "/a2.jpg"},
-			{Name: "Missing:Photo/Actor", Thumb: srv.URL + "/missing.jpg"},
+			{Name: "Missing:Photo/Person", Thumb: srv.URL + "/missing.jpg"},
 		},
 	}
 
 	res, err := dl.DownloadPrefixed(context.Background(), dir, "Your Name", media)
 	if err == nil {
-		t.Fatalf("expected error for missing actor photo, got nil")
+		t.Fatalf("expected error for missing cast photo, got nil")
 	}
 
 	wantPoster := filepath.Join(dir, "Your Name-poster.jpg")
 	if res.Poster != wantPoster {
 		t.Errorf("Poster = %q, want %q", res.Poster, wantPoster)
 	}
-	if len(res.Actors) != len(media.Actors) {
-		t.Fatalf("len(Actors) = %d, want %d", len(res.Actors), len(media.Actors))
+	if len(res.Cast) != len(media.Cast) {
+		t.Fatalf("len(Cast) = %d, want %d", len(res.Cast), len(media.Cast))
 	}
 
 	want0 := filepath.Join(dir, ".actors", "Mone_Kamishiraishi.png")
 	want2 := filepath.Join(dir, ".actors", "Mone_Kamishiraishi_2.jpg")
-	if res.Actors[0] != want0 {
-		t.Errorf("Actors[0] = %q, want %q", res.Actors[0], want0)
+	if res.Cast[0] != want0 {
+		t.Errorf("Cast[0] = %q, want %q", res.Cast[0], want0)
 	}
-	if res.Actors[1] != "" {
-		t.Errorf("Actors[1] = %q, want empty", res.Actors[1])
+	if res.Cast[1] != "" {
+		t.Errorf("Cast[1] = %q, want empty", res.Cast[1])
 	}
-	if res.Actors[2] != want2 {
-		t.Errorf("Actors[2] = %q, want %q", res.Actors[2], want2)
+	if res.Cast[2] != want2 {
+		t.Errorf("Cast[2] = %q, want %q", res.Cast[2], want2)
 	}
-	if res.Actors[3] != "" {
-		t.Errorf("Actors[3] = %q, want empty on 404", res.Actors[3])
+	if res.Cast[3] != "" {
+		t.Errorf("Cast[3] = %q, want empty on 404", res.Cast[3])
 	}
 
 	for _, p := range []string{wantPoster, want0, want2} {
@@ -84,13 +84,13 @@ func TestDownloadNoThumbsSkipsActorsDir(t *testing.T) {
 	dl := New()
 
 	res, err := dl.Download(context.Background(), dir, &metanfo.Media{
-		Actors: []metanfo.Actor{{Name: "Someone"}},
+		Cast: []metanfo.Person{{Name: "Someone"}},
 	})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if len(res.Actors) != 1 || res.Actors[0] != "" {
-		t.Errorf("unexpected actor paths: %#v", res.Actors)
+	if len(res.Cast) != 1 || res.Cast[0] != "" {
+		t.Errorf("unexpected cast paths: %#v", res.Cast)
 	}
 	if _, statErr := os.Stat(filepath.Join(dir, ".actors")); !os.IsNotExist(statErr) {
 		t.Errorf("expected .actors dir not to be created when no thumbs are available")

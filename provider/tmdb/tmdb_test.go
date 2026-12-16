@@ -2,6 +2,7 @@ package tmdb
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 
@@ -85,26 +86,40 @@ func TestNeedsFallbackAndFetchValidation(t *testing.T) {
 
 func TestMapMovie(t *testing.T) {
 	p := &Provider{}
-	details := &tmdbapi.MovieDetails{
-		ID:            27205,
-		IMDbID:        "tt1375666",
-		Title:         "Inception",
-		OriginalTitle: "Inception",
-		ReleaseDate:   "2010-07-16",
-		Overview:      "Dreams inside dreams.",
-		VoteAverage:   8.4,
-		VoteCount:     35000,
-		Runtime:       148,
-		PosterPath:    "/poster.jpg",
-		BackdropPath:  "/backdrop.jpg",
+	var details tmdbapi.MovieDetails
+	raw := `{
+		"id": 27205,
+		"imdb_id": "tt1375666",
+		"title": "Inception",
+		"original_title": "Inception",
+		"release_date": "2010-07-16",
+		"overview": "Dreams inside dreams.",
+		"vote_average": 8.4,
+		"vote_count": 35000,
+		"runtime": 148,
+		"poster_path": "/poster.jpg",
+		"backdrop_path": "/backdrop.jpg",
+		"credits": {
+			"cast": [{"name": "Leonardo DiCaprio", "character": "Cobb", "profile_path": "/leo.jpg"}],
+			"crew": [{"name": "Christopher Nolan", "job": "Director", "profile_path": "/nolan.jpg"}]
+		}
+	}`
+	if err := json.Unmarshal([]byte(raw), &details); err != nil {
+		t.Fatalf("unmarshal movie details: %v", err)
 	}
 
-	m := p.mapMovie(details)
+	m := p.mapMovie(&details)
 	if m.Type != metanfo.MediaTypeMovie || m.IDs["tmdb"] != "27205" || m.IDs["imdb"] != "tt1375666" {
 		t.Errorf("unexpected mapped movie IDs/type: %#v", m)
 	}
 	if m.Year != 2010 || m.Runtime != 148 || m.Votes != 35000 {
 		t.Errorf("unexpected movie fields: Year=%d Runtime=%d Votes=%d", m.Year, m.Runtime, m.Votes)
+	}
+	if len(m.Directors) != 1 || m.Directors[0] != "Christopher Nolan" {
+		t.Errorf("Directors = %#v", m.Directors)
+	}
+	if len(m.Cast) != 2 || m.Cast[0].Name != "Leonardo DiCaprio" || m.Cast[0].Role != "Cobb" || m.Cast[1].Name != "Christopher Nolan" || m.Cast[1].Role != "Director" {
+		t.Errorf("Cast = %#v", m.Cast)
 	}
 	if m.Artworks.Poster == "" || m.Artworks.Fanart == "" {
 		t.Errorf("expected poster and fanart URLs, got %#v", m.Artworks)

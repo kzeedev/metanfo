@@ -17,7 +17,6 @@ import (
 const (
 	defaultLanguage         = "en-US"
 	defaultFallbackLanguage = "en-US"
-	maxActors               = 20
 	tmdbStatusNotFound      = 34
 )
 
@@ -448,22 +447,32 @@ func (p *Provider) mapMovie(r *tmdbapi.MovieDetails) *metanfo.Media {
 
 	var (
 		directors []string
-		actors    []metanfo.Actor
+		cast      []metanfo.Person
 		clearLogo string
 	)
 
 	if r.MovieCreditsAppend != nil && r.Credits.MovieCredits != nil {
-		for _, c := range r.Credits.MovieCredits.Crew {
-			if c.Job == "Director" && c.Name != "" {
-				directors = append(directors, c.Name)
+		cast = make([]metanfo.Person, 0, len(r.Credits.MovieCredits.Cast)+len(r.Credits.MovieCredits.Crew))
+		for _, c := range r.Credits.MovieCredits.Cast {
+			if name := strings.TrimSpace(c.Name); name != "" {
+				cast = append(cast, metanfo.Person{
+					Name:  name,
+					Role:  strings.TrimSpace(c.Character),
+					Thumb: imageURL(c.ProfilePath),
+				})
 			}
 		}
-		limit := min(len(r.Credits.MovieCredits.Cast), maxActors)
-		actors = make([]metanfo.Actor, 0, limit)
-		for _, c := range r.Credits.MovieCredits.Cast[:limit] {
-			actors = append(actors, metanfo.Actor{
-				Name:  c.Name,
-				Role:  c.Character,
+		for _, c := range r.Credits.MovieCredits.Crew {
+			name := strings.TrimSpace(c.Name)
+			if name == "" {
+				continue
+			}
+			if c.Job == "Director" {
+				directors = append(directors, name)
+			}
+			cast = append(cast, metanfo.Person{
+				Name:  name,
+				Role:  strings.TrimSpace(c.Job),
 				Thumb: imageURL(c.ProfilePath),
 			})
 		}
@@ -486,7 +495,7 @@ func (p *Provider) mapMovie(r *tmdbapi.MovieDetails) *metanfo.Media {
 		Genres:        genres,
 		Countries:     countries,
 		Directors:     directors,
-		Actors:        actors,
+		Cast:          cast,
 		Artworks: metanfo.Artworks{
 			Poster:    imageURL(r.PosterPath),
 			Fanart:    imageURL(r.BackdropPath),
@@ -519,7 +528,7 @@ func (p *Provider) mapTVShow(r *tmdbapi.TVDetails) *metanfo.Media {
 	var (
 		runtime   int
 		directors []string
-		actors    []metanfo.Actor
+		cast      []metanfo.Person
 		clearLogo string
 	)
 	if len(r.EpisodeRunTime) > 0 {
@@ -543,17 +552,27 @@ func (p *Provider) mapTVShow(r *tmdbapi.TVDetails) *metanfo.Media {
 	}
 
 	if r.TVCreditsAppend != nil && r.Credits.TVCredits != nil {
-		for _, c := range r.Credits.TVCredits.Crew {
-			if c.Job == "Director" {
-				addDirector(c.Name)
+		cast = make([]metanfo.Person, 0, len(r.Credits.TVCredits.Cast)+len(r.Credits.TVCredits.Crew))
+		for _, c := range r.Credits.TVCredits.Cast {
+			if name := strings.TrimSpace(c.Name); name != "" {
+				cast = append(cast, metanfo.Person{
+					Name:  name,
+					Role:  strings.TrimSpace(c.Character),
+					Thumb: imageURL(c.ProfilePath),
+				})
 			}
 		}
-		limit := min(len(r.Credits.TVCredits.Cast), maxActors)
-		actors = make([]metanfo.Actor, 0, limit)
-		for _, c := range r.Credits.TVCredits.Cast[:limit] {
-			actors = append(actors, metanfo.Actor{
-				Name:  c.Name,
-				Role:  c.Character,
+		for _, c := range r.Credits.TVCredits.Crew {
+			name := strings.TrimSpace(c.Name)
+			if name == "" {
+				continue
+			}
+			if c.Job == "Director" {
+				addDirector(name)
+			}
+			cast = append(cast, metanfo.Person{
+				Name:  name,
+				Role:  strings.TrimSpace(c.Job),
 				Thumb: imageURL(c.ProfilePath),
 			})
 		}
@@ -576,7 +595,7 @@ func (p *Provider) mapTVShow(r *tmdbapi.TVDetails) *metanfo.Media {
 		Genres:        genres,
 		Countries:     countries,
 		Directors:     directors,
-		Actors:        actors,
+		Cast:          cast,
 		Artworks: metanfo.Artworks{
 			Poster:    imageURL(r.PosterPath),
 			Fanart:    imageURL(r.BackdropPath),

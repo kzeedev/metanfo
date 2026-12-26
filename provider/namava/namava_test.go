@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/kzeedev/metanfo"
@@ -40,7 +41,7 @@ func TestFetchAndSearch(t *testing.T) {
 					"id": 12345,
 					"caption": "فیلم نماوا",
 					"originalName": "Namava Movie",
-					"about": "خلاصه داستان",
+					"about": "<p><strong>خلاصه</strong>&nbsp;داستان</p><p>بخش دوم</p>",
 					"year": 2023,
 					"mediaDuration": 110,
 					"imdb": "7.9",
@@ -91,6 +92,9 @@ func TestFetchAndSearch(t *testing.T) {
 	if m.Type != metanfo.MediaTypeMovie || m.IDs["namava"] != "12345" || m.IDs["imdb"] != "tt7654321" {
 		t.Errorf("unexpected media identity: %#v", m)
 	}
+	if m.Plot != "خلاصه داستان بخش دوم" {
+		t.Errorf("Plot = %q, want %q", m.Plot, "خلاصه داستان بخش دوم")
+	}
 	if m.Rating != 7.9 || m.Runtime != 110 || m.Artworks.Poster != "https://static.namava.ir/Content/Upload/Images/poster.jpg" {
 		t.Errorf("unexpected fields: Rating=%v Runtime=%d Poster=%q", m.Rating, m.Runtime, m.Artworks.Poster)
 	}
@@ -128,5 +132,8 @@ func TestFetchLive(t *testing.T) {
 	}
 	if m.Title == "" || m.IDs["namava"] == "" || m.Type != metanfo.MediaTypeTVShow {
 		t.Errorf("incomplete media for %q: Title=%q Type=%q IDs=%v", u, m.Title, m.Type, m.IDs)
+	}
+	if strings.Contains(m.Plot, "<p>") || strings.Contains(m.Plot, "<strong>") {
+		t.Errorf("Plot still contains HTML tags: %q", m.Plot)
 	}
 }

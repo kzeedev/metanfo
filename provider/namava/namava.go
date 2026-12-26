@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"html"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -22,8 +23,10 @@ const (
 )
 
 var (
-	urlPattern    = regexp.MustCompile(`namava\.ir/(movie|series)/(\d+)`)
-	prefixPattern = regexp.MustCompile(`^namava:(\d+)$`)
+	urlPattern      = regexp.MustCompile(`namava\.ir/(movie|series)/(\d+)`)
+	prefixPattern   = regexp.MustCompile(`^namava:(\d+)$`)
+	blockEndPattern = regexp.MustCompile(`(?i)</(?:p|div|li|h[1-6])>|<br\s*/?>`)
+	htmlTagPattern  = regexp.MustCompile(`<[^>]+>`)
 )
 
 // Option configures a Namava Provider created by New.
@@ -174,7 +177,7 @@ func (p *Provider) fetchByEndpoint(ctx context.Context, id, kind string, mType m
 		Title:         strings.TrimSpace(r.Caption),
 		OriginalTitle: strings.TrimSpace(r.OriginalName),
 		Year:          r.Year,
-		Plot:          strings.TrimSpace(firstNonEmpty(r.About, r.Story)),
+		Plot:          cleanHTML(firstNonEmpty(r.About, r.Story)),
 		Rating:        rating,
 		Runtime:       r.MediaDuration,
 		Genres:        extractCategoryNames(r.Categories),
@@ -315,6 +318,17 @@ func firstNonEmpty(vals ...string) string {
 		}
 	}
 	return ""
+}
+
+func cleanHTML(raw string) string {
+	if strings.TrimSpace(raw) == "" {
+		return ""
+	}
+	s := blockEndPattern.ReplaceAllString(raw, " ")
+	s = htmlTagPattern.ReplaceAllString(s, "")
+	s = html.UnescapeString(s)
+	s = strings.ReplaceAll(s, "\u00a0", " ")
+	return strings.Join(strings.Fields(s), " ")
 }
 
 func extractCategoryNames(items []categoryItem) []string {

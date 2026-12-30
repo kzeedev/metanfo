@@ -1,4 +1,4 @@
-// Package sheyda implements a metanfo.Provider backed by the Sheyda (sheyda.tv) GraphQL API.
+// Package sheyda implements a metanfo.Provider backed by the Sheyda GraphQL API.
 package sheyda
 
 import (
@@ -17,14 +17,14 @@ import (
 )
 
 const (
-	defaultBaseURL   = "https://api.sheyda.tv/query"
-	defaultAuthURL   = "https://mikasa.sheyda.tv/graphql"
+	defaultBaseURL   = "https://api.sheyda.ir/query"
+	defaultAuthURL   = "https://mikasa.sheyda.ir/graphql"
 	defaultSourceP   = "202314"
 	defaultUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 )
 
 var (
-	urlPattern    = regexp.MustCompile(`sheyda\.tv/p/([a-zA-Z0-9_-]+)`)
+	urlPattern    = regexp.MustCompile(`sheyda\.(?:tv|ir)/p/([a-zA-Z0-9_-]+)`)
 	prefixPattern = regexp.MustCompile(`^sheyda:([a-zA-Z0-9_-]+)$`)
 )
 
@@ -135,7 +135,7 @@ const (
 // Option configures a Sheyda Provider created by New.
 type Option func(*Provider)
 
-// Provider fetches movie and series metadata from sheyda.tv, automatically managing
+// Provider fetches movie and series metadata from Sheyda, automatically managing
 // the device ID ("did") required by the Sheyda GraphQL API.
 type Provider struct {
 	baseURL    string
@@ -204,7 +204,7 @@ func (p *Provider) Name() string {
 	return "sheyda"
 }
 
-// CanHandleID reports whether id is a "sheyda:<uid>" ID or a sheyda.tv/p/<uid> URL.
+// CanHandleID reports whether id is a "sheyda:<uid>" ID or a Sheyda /p/<uid> URL.
 func (p *Provider) CanHandleID(id string) bool {
 	return extractUID(id) != ""
 }

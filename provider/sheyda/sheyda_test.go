@@ -22,6 +22,8 @@ func TestCanHandleID(t *testing.T) {
 		{"SHEYDA:cc0f049e1f8", true},
 		{"https://www.sheyda.tv/p/368768fd60d", true},
 		{"https://sheyda.tv/p/cc0f049e1f8?utm=1", true},
+		{"https://www.sheyda.ir/p/27ff1af0bfb", true},
+		{"https://sheyda.ir/p/368768fd60d?utm=1", true},
 		{"filimo:abc123", false},
 		{"https://www.sheyda.tv/e/abc123", false},
 		{"", false},

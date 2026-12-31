@@ -106,3 +106,19 @@ func TestMarshalUnsupportedMediaType(t *testing.T) {
 		t.Errorf("Marshal(empty type) = %v, want ErrUnsupportedMediaType", err)
 	}
 }
+
+func TestBuildUniqueIDsSkipsEmptyDefault(t *testing.T) {
+	m := &metanfo.Media{
+		IDs:   map[string]string{"tmdb": "", "filimo": "abc12"},
+		Type:  metanfo.MediaTypeMovie,
+		Title: "Test",
+	}
+	raw, err := Marshal(m)
+	if err != nil {
+		t.Fatalf("Marshal failed: %v", err)
+	}
+	xmlStr := string(raw)
+	if !strings.Contains(xmlStr, `<uniqueid type="filimo" default="true">abc12</uniqueid>`) {
+		t.Errorf("expected filimo uniqueid to be default, got:\n%s", xmlStr)
+	}
+}

@@ -82,7 +82,7 @@ func (c *Client) Fetch(ctx context.Context, id string, mediaType MediaType) (*Me
 func (c *Client) FetchFrom(ctx context.Context, providerName, id string, mediaType MediaType) (*Media, error) {
 	p, err := c.findProvider(providerName)
 	if err != nil {
-		return nil, ErrProviderNotFound
+		return nil, err
 	}
 	return p.Fetch(ctx, id, mediaType)
 }

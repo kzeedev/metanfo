@@ -119,6 +119,34 @@ func TestFetchAndSearch(t *testing.T) {
 	}
 }
 
+func TestCleanHTMLAndPercentageRating(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{
+			"data": {
+				"short_id": "scoQbJZ",
+				"title": "پوست شیر",
+				"summary": "<p><strong>سریال پوست شیر</strong>، ماجرای&nbsp;نعیم</p>",
+				"rate": 93.0,
+				"type": "series"
+			}
+		}`))
+	}))
+	defer srv.Close()
+
+	p := New(WithBaseURL(srv.URL), WithHTTPClient(srv.Client()))
+	m, err := p.Fetch(context.Background(), "filmnet:scoQbJZ", "")
+	if err != nil {
+		t.Fatalf("Fetch failed: %v", err)
+	}
+	if m.Plot != "سریال پوست شیر، ماجرای نعیم" {
+		t.Errorf("Plot = %q, want stripped plain text", m.Plot)
+	}
+	if m.Rating != 9.3 {
+		t.Errorf("Rating = %v, want 9.3", m.Rating)
+	}
+}
+
 func TestFetchLive(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping online test in -short mode")

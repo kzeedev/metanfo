@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	tmdbapi "github.com/cyruzin/golang-tmdb"
 	"github.com/kzeedev/metanfo"
@@ -49,6 +50,9 @@ func New(apiKey string, opts ...Option) (*Provider, error) {
 		apiKey:           key,
 		language:         defaultLanguage,
 		fallbackLanguage: defaultFallbackLanguage,
+		httpClient: &http.Client{
+			Timeout: 15 * time.Second,
+		},
 	}
 	for _, opt := range opts {
 		opt(p)
@@ -150,14 +154,17 @@ func (p *Provider) Fetch(ctx context.Context, id string, mediaType metanfo.Media
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
+		if !errors.Is(err, metanfo.ErrNotFound) {
+			return nil, err
+		}
 		tvMedia, tvErr := p.fetchTV(ctx, c, numID, opts)
 		if tvErr == nil {
 			return tvMedia, nil
 		}
-		if errors.Is(err, metanfo.ErrNotFound) && errors.Is(tvErr, metanfo.ErrNotFound) {
+		if errors.Is(tvErr, metanfo.ErrNotFound) {
 			return nil, metanfo.ErrNotFound
 		}
-		return nil, err
+		return nil, tvErr
 
 	default:
 		return nil, fmt.Errorf("tmdb: unsupported media type %q", mediaType)
@@ -462,13 +469,17 @@ func (p *Provider) mapMovie(r *tmdbapi.MovieDetails) *metanfo.Media {
 				})
 			}
 		}
+		seenDirectors := make(map[string]struct{})
 		for _, c := range r.Credits.MovieCredits.Crew {
 			name := strings.TrimSpace(c.Name)
 			if name == "" {
 				continue
 			}
 			if c.Job == "Director" {
-				directors = append(directors, name)
+				if _, dup := seenDirectors[name]; !dup {
+					seenDirectors[name] = struct{}{}
+					directors = append(directors, name)
+				}
 			}
 			cast = append(cast, metanfo.Person{
 				Name:  name,

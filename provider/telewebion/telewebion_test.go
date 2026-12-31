@@ -17,6 +17,7 @@ func TestCanHandleID(t *testing.T) {
 		want bool
 	}{
 		{"telewebion:0x12ab34", true},
+		{"TELEWEBION:0x12ab34", true},
 		{"0x12ab34", true},
 		{"https://telewebion.com/episode/0x12ab34", true},
 		{"https://telewebion.ir/product/slug/0x12ab34", true},

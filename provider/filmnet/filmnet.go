@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"html"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -21,8 +22,10 @@ const (
 )
 
 var (
-	urlPattern    = regexp.MustCompile(`filmnet\.ir/contents/([a-zA-Z0-9_-]+)`)
-	prefixPattern = regexp.MustCompile(`^filmnet:([a-zA-Z0-9_-]+)$`)
+	urlPattern      = regexp.MustCompile(`filmnet\.ir/contents/([a-zA-Z0-9_-]+)`)
+	prefixPattern   = regexp.MustCompile(`^filmnet:([a-zA-Z0-9_-]+)$`)
+	blockEndPattern = regexp.MustCompile(`(?i)</(?:p|div|li|h[1-6])>|<br\s*/?>`)
+	htmlTagPattern  = regexp.MustCompile(`<[^>]+>`)
 )
 
 // Option configures a FilmNet Provider created by New.
@@ -139,8 +142,8 @@ func (p *Provider) Fetch(ctx context.Context, id string, mediaType metanfo.Media
 		Title:         strings.TrimSpace(d.Title),
 		OriginalTitle: strings.TrimSpace(d.OriginalName),
 		Year:          d.Year,
-		Plot:          strings.TrimSpace(d.Summary),
-		Rating:        d.Rate,
+		Plot:          cleanHTML(d.Summary),
+		Rating:        normalizeRating(d.Rate),
 		Runtime:       parseDurationMinutes(d.Duration),
 		Genres:        genres,
 		Countries:     countries,
@@ -312,6 +315,27 @@ func firstNonEmpty(vals ...string) string {
 		}
 	}
 	return ""
+}
+
+func cleanHTML(raw string) string {
+	if strings.TrimSpace(raw) == "" {
+		return ""
+	}
+	s := blockEndPattern.ReplaceAllString(raw, " ")
+	s = htmlTagPattern.ReplaceAllString(s, "")
+	s = html.UnescapeString(s)
+	s = strings.ReplaceAll(s, "\u00a0", " ")
+	return strings.Join(strings.Fields(s), " ")
+}
+
+func normalizeRating(rate float64) float64 {
+	if rate <= 0 {
+		return 0
+	}
+	if rate > 10 {
+		return rate / 10.0
+	}
+	return rate
 }
 
 type imageRef struct {

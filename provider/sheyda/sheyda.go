@@ -378,14 +378,14 @@ func (p *Provider) fetchArtistRoles(ctx context.Context, programID string) (byID
 }
 
 func (p *Provider) queryAPI(ctx context.Context, opName, query string, variables map[string]any, out any) error {
-	did, err := p.ensureDID(ctx, false)
+	did, err := p.ensureDID(ctx, "")
 	if err != nil {
 		return err
 	}
 
 	statusCode, err := p.doGraphQL(ctx, p.baseURL, did, opName, query, variables, out)
 	if statusCode == http.StatusPreconditionFailed {
-		did, err = p.ensureDID(ctx, true)
+		did, err = p.ensureDID(ctx, did)
 		if err != nil {
 			return err
 		}
@@ -395,11 +395,11 @@ func (p *Provider) queryAPI(ctx context.Context, opName, query string, variables
 	return err
 }
 
-func (p *Provider) ensureDID(ctx context.Context, forceRefresh bool) (string, error) {
+func (p *Provider) ensureDID(ctx context.Context, expiredDID string) (string, error) {
 	p.didMu.Lock()
 	defer p.didMu.Unlock()
 
-	if !forceRefresh && p.did != "" {
+	if p.did != "" && (expiredDID == "" || p.did != expiredDID) {
 		return p.did, nil
 	}
 

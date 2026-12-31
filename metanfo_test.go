@@ -44,8 +44,8 @@ func TestClientNoProviders(t *testing.T) {
 	if _, err := c.Fetch(context.Background(), "id", ""); !errors.Is(err, metanfo.ErrNoProviders) {
 		t.Errorf("Fetch error = %v, want ErrNoProviders", err)
 	}
-	if _, err := c.FetchFrom(context.Background(), "p", "id", ""); !errors.Is(err, metanfo.ErrProviderNotFound) {
-		t.Errorf("FetchFrom error = %v, want ErrProviderNotFound", err)
+	if _, err := c.FetchFrom(context.Background(), "p", "id", ""); !errors.Is(err, metanfo.ErrNoProviders) {
+		t.Errorf("FetchFrom error = %v, want ErrNoProviders", err)
 	}
 	if _, err := c.Search(context.Background(), "q", ""); !errors.Is(err, metanfo.ErrNoProviders) {
 		t.Errorf("Search error = %v, want ErrNoProviders", err)

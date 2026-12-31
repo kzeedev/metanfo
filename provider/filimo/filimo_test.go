@@ -110,6 +110,41 @@ func TestFetchAndSearch(t *testing.T) {
 	}
 }
 
+func TestStringDurationAndDirectorDedup(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{
+			"data": {
+				"General": {
+					"uid": "str90",
+					"title": "فیلم",
+					"duration": "90 دقیقه",
+					"director": [{"name": "اصغر فرهادی"}]
+				},
+				"Crew": [
+					{
+						"post_info": {"title": "کارگردان", "title_en": "Director"},
+						"profile": [{"name": "اصغر فرهادی"}]
+					}
+				]
+			}
+		}`))
+	}))
+	defer srv.Close()
+
+	p := New(WithBaseURL(srv.URL), WithHTTPClient(srv.Client()))
+	m, err := p.Fetch(context.Background(), "filimo:str90", "")
+	if err != nil {
+		t.Fatalf("Fetch failed: %v", err)
+	}
+	if m.Runtime != 90 {
+		t.Errorf("Runtime = %d, want 90", m.Runtime)
+	}
+	if len(m.Directors) != 1 || m.Directors[0] != "اصغر فرهادی" {
+		t.Errorf("Directors = %#v, want single deduplicated director", m.Directors)
+	}
+}
+
 func TestFetchLive(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping online test in -short mode")

@@ -4,6 +4,7 @@ package namava
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html"
 	"net/http"
@@ -124,7 +125,7 @@ func (p *Provider) Fetch(ctx context.Context, id string, mediaType metanfo.Media
 		return media, nil
 	}
 
-	if resolvedType == "" {
+	if resolvedType == "" && ctx.Err() == nil && errors.Is(err, metanfo.ErrNotFound) {
 		return p.fetchByEndpoint(ctx, numID, "single-series", metanfo.MediaTypeTVShow)
 	}
 

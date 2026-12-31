@@ -109,29 +109,29 @@ func buildUniqueIDs(ids map[string]string) []UniqueID {
 	}
 
 	keys := make([]string, 0, len(ids))
-	for k := range ids {
-		keys = append(keys, k)
+	for k, v := range ids {
+		if v != "" {
+			keys = append(keys, k)
+		}
+	}
+	if len(keys) == 0 {
+		return nil
 	}
 	sort.Strings(keys)
 
 	defaultKey := keys[0]
-	if _, ok := ids["tmdb"]; ok {
+	if ids["tmdb"] != "" {
 		defaultKey = "tmdb"
-	} else if _, ok := ids["imdb"]; ok {
+	} else if ids["imdb"] != "" {
 		defaultKey = "imdb"
 	}
 
-	res := make([]UniqueID, 0, len(ids))
+	res := make([]UniqueID, 0, len(keys))
 	for _, k := range keys {
-		val := ids[k]
-		if val == "" {
-			continue
-		}
-
 		res = append(res, UniqueID{
 			Type:    k,
 			Default: k == defaultKey,
-			Value:   val,
+			Value:   ids[k],
 		})
 	}
 	return res

@@ -245,17 +245,26 @@ func extractTitles(items []titleItem) []string {
 
 func extractDirectors(crew []crewGroup, directors []namedPerson) []string {
 	var out []string
-	for _, person := range directors {
-		if name := strings.TrimSpace(person.Name); name != "" {
-			out = append(out, name)
+	seen := make(map[string]struct{})
+	add := func(raw string) {
+		name := strings.TrimSpace(raw)
+		if name == "" {
+			return
 		}
+		if _, dup := seen[name]; dup {
+			return
+		}
+		seen[name] = struct{}{}
+		out = append(out, name)
+	}
+
+	for _, person := range directors {
+		add(person.Name)
 	}
 	for _, g := range crew {
 		if strings.Contains(g.PostInfo.TitleEn, "Director") || strings.Contains(g.PostInfo.Title, "کارگردان") {
 			for _, person := range g.Profile {
-				if name := strings.TrimSpace(person.Name); name != "" {
-					out = append(out, name)
-				}
+				add(person.Name)
 			}
 		}
 	}
@@ -351,8 +360,9 @@ func (n flexibleNumber) Int() int {
 }
 
 type runtime struct {
-	Value int    `json:"value"`
-	Text  string `json:"text"`
+	Value     int    `json:"value"`
+	Text      string `json:"text"`
+	isMinutes bool
 }
 
 func (r *runtime) UnmarshalJSON(data []byte) error {
@@ -361,7 +371,9 @@ func (r *runtime) UnmarshalJSON(data []byte) error {
 		Text  string `json:"text"`
 	}
 	if err := json.Unmarshal(data, &value); err == nil && (value.Value != 0 || value.Text != "") {
-		*r = runtime(value)
+		r.Value = value.Value
+		r.Text = value.Text
+		r.isMinutes = false
 		return nil
 	}
 
@@ -374,14 +386,19 @@ func (r *runtime) UnmarshalJSON(data []byte) error {
 		return nil
 	}
 	r.Value, _ = strconv.Atoi(fields[0])
+	r.Text = text
+	r.isMinutes = true
 	return nil
 }
 
 func (r runtime) Minutes() int {
-	if r.Value > 0 {
-		return r.Value / 60
+	if r.Value <= 0 {
+		return 0
 	}
-	return 0
+	if r.isMinutes {
+		return r.Value
+	}
+	return r.Value / 60
 }
 
 type movieDetailResponse struct {

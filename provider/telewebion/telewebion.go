@@ -27,7 +27,7 @@ var (
 	// ErrSearchDisabled is returned by Search because Telewebion's search API is not enabled.
 	ErrSearchDisabled = errors.New("telewebion: search is currently disabled")
 
-	prefixPattern = regexp.MustCompile(`^telewebion:(0x[0-9a-fA-F]+)$`)
+	prefixPattern = regexp.MustCompile(`(?i)^telewebion:(0x[0-9a-fA-F]+)$`)
 	urlPattern    = regexp.MustCompile(`telewebion\.(?:ir|com)/(?:episode|product|vod|movie|series|program)/?(?:[^/]+/)?(0x[0-9a-fA-F]+)`)
 	hexIDPattern  = regexp.MustCompile(`^0x[0-9a-fA-F]+$`)
 )

@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 
 	"github.com/kzeedev/metanfo"
@@ -115,5 +116,40 @@ func TestDownloadMaxBytesEnforced(t *testing.T) {
 	}
 	if res.Poster != "" {
 		t.Errorf("expected Poster path to be empty on size limit error, got %q", res.Poster)
+	}
+}
+
+func TestDownloadRetryAndCastURLDedup(t *testing.T) {
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n := hits.Add(1)
+		if n == 1 {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		w.Header().Set("Content-Type", "image/jpeg")
+		_, _ = w.Write([]byte("img-bytes"))
+	}))
+	defer srv.Close()
+
+	dir := t.TempDir()
+	dl := New(WithHTTPClient(srv.Client()))
+
+	sharedURL := srv.URL + "/shared.jpg"
+	res, err := dl.Download(context.Background(), dir, &metanfo.Media{
+		Cast: []metanfo.Person{
+			{Name: "Same Person", Role: "Actor", Thumb: sharedURL},
+			{Name: "Same Person", Role: "Director", Thumb: sharedURL},
+		},
+	})
+	if err != nil {
+		t.Fatalf("Download failed: %v", err)
+	}
+	if hits.Load() != 2 {
+		t.Errorf("hits = %d, want 2 (1 failed attempt + 1 retried deduplicated download)", hits.Load())
+	}
+	want := filepath.Join(dir, ".actors", "Same_Person.jpg")
+	if res.Cast[0] != want || res.Cast[1] != want {
+		t.Errorf("Cast = %#v, want both entries to reference %q", res.Cast, want)
 	}
 }

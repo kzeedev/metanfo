@@ -23,6 +23,8 @@ const (
 	defaultUserAgent             = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 	actorsDirName                = ".actors"
 	maxConcurrentDownloads       = 5
+	maxDownloadAttempts          = 3
+	retryBaseDelay               = 200 * time.Millisecond
 )
 
 // Option configures a Downloader created by New.
@@ -105,7 +107,7 @@ func (d *Downloader) DownloadPrefixed(ctx context.Context, dir, prefix string, m
 		baseName   string
 		rawURL     string
 		defaultExt string
-		target     *string
+		targets    []*string
 	}
 
 	res := &Result{
@@ -134,7 +136,7 @@ func (d *Downloader) DownloadPrefixed(ctx context.Context, dir, prefix string, m
 			baseName:   baseName,
 			rawURL:     rawURL,
 			defaultExt: defaultExt,
-			target:     target,
+			targets:    []*string{target},
 		})
 	}
 
@@ -145,9 +147,14 @@ func (d *Downloader) DownloadPrefixed(ctx context.Context, dir, prefix string, m
 
 	actorsDir := filepath.Join(dir, actorsDirName)
 	usedNames := make(map[string]int, len(media.Cast))
+	castJobByURL := make(map[string]int, len(media.Cast))
 	for i, person := range media.Cast {
 		thumbURL := strings.TrimSpace(person.Thumb)
 		if thumbURL == "" {
+			continue
+		}
+		if idx, exists := castJobByURL[thumbURL]; exists {
+			jobs[idx].targets = append(jobs[idx].targets, &res.Cast[i])
 			continue
 		}
 		base := sanitizeFilename(person.Name)
@@ -160,13 +167,14 @@ func (d *Downloader) DownloadPrefixed(ctx context.Context, dir, prefix string, m
 			base = fmt.Sprintf("%s_%d", base, usedNames[key])
 		}
 		needActorsDir = true
+		castJobByURL[thumbURL] = len(jobs)
 		jobs = append(jobs, job{
 			label:      fmt.Sprintf("cast %q", person.Name),
 			dir:        actorsDir,
 			baseName:   base,
 			rawURL:     thumbURL,
 			defaultExt: ".jpg",
-			target:     &res.Cast[i],
+			targets:    []*string{&res.Cast[i]},
 		})
 	}
 
@@ -214,7 +222,9 @@ func (d *Downloader) DownloadPrefixed(ctx context.Context, dir, prefix string, m
 				errs = append(errs, fmt.Errorf("artwork: %s: %w", j.label, err))
 				return
 			}
-			*j.target = savedPath
+			for _, t := range j.targets {
+				*t = savedPath
+			}
 		}(j)
 	}
 
@@ -252,9 +262,31 @@ func sanitizeFilename(name string) string {
 }
 
 func (d *Downloader) fetchFile(ctx context.Context, dir, baseName, rawURL, defaultExt string) (string, error) {
+	var lastErr error
+	for attempt := 1; attempt <= maxDownloadAttempts; attempt++ {
+		savedPath, retryable, err := d.fetchFileOnce(ctx, dir, baseName, rawURL, defaultExt)
+		if err == nil {
+			return savedPath, nil
+		}
+		lastErr = err
+		if !retryable || attempt == maxDownloadAttempts || ctx.Err() != nil {
+			break
+		}
+		timer := time.NewTimer(retryBaseDelay * time.Duration(attempt))
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return "", ctx.Err()
+		case <-timer.C:
+		}
+	}
+	return "", lastErr
+}
+
+func (d *Downloader) fetchFileOnce(ctx context.Context, dir, baseName, rawURL, defaultExt string) (string, bool, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	if d.userAgent != "" {
 		req.Header.Set("User-Agent", d.userAgent)
@@ -262,12 +294,13 @@ func (d *Downloader) fetchFile(ctx context.Context, dir, baseName, rawURL, defau
 
 	resp, err := d.httpClient.Do(req)
 	if err != nil {
-		return "", err
+		return "", ctx.Err() == nil, err
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("unexpected status %d", resp.StatusCode)
+		retryable := resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= http.StatusInternalServerError
+		return "", retryable, fmt.Errorf("unexpected status %d", resp.StatusCode)
 	}
 
 	ext := detectExtension(resp.Header.Get("Content-Type"), rawURL, defaultExt)
@@ -275,7 +308,7 @@ func (d *Downloader) fetchFile(ctx context.Context, dir, baseName, rawURL, defau
 
 	f, err := os.Create(dst)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 
 	n, copyErr := io.Copy(f, io.LimitReader(resp.Body, d.maxBytes+1))
@@ -283,18 +316,18 @@ func (d *Downloader) fetchFile(ctx context.Context, dir, baseName, rawURL, defau
 
 	if copyErr != nil {
 		_ = os.Remove(dst)
-		return "", copyErr
+		return "", ctx.Err() == nil, copyErr
 	}
 	if n > d.maxBytes {
 		_ = os.Remove(dst)
-		return "", fmt.Errorf("file exceeds max size of %d bytes", d.maxBytes)
+		return "", false, fmt.Errorf("file exceeds max size of %d bytes", d.maxBytes)
 	}
 	if closeErr != nil {
 		_ = os.Remove(dst)
-		return "", closeErr
+		return "", false, closeErr
 	}
 
-	return dst, nil
+	return dst, false, nil
 }
 
 func detectExtension(contentType, rawURL, fallback string) string {

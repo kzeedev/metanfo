@@ -5,6 +5,7 @@ package tamashakhoneh
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -138,6 +139,9 @@ func (p *Provider) Fetch(ctx context.Context, id string, mediaType metanfo.Media
 	media, err := p.fetchDetail(ctx, numID, first)
 	if err == nil {
 		return media, nil
+	}
+	if ctx.Err() != nil || !errors.Is(err, metanfo.ErrNotFound) {
+		return nil, err
 	}
 	return p.fetchDetail(ctx, numID, second)
 }

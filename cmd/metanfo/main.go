@@ -52,7 +52,7 @@ func main() {
 	}
 
 	if err := godotenv.Load(); err != nil {
-		fmt.Println("warning: no .env file found")
+		fmt.Fprintln(os.Stderr, "warning: no .env file found")
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -304,7 +304,10 @@ func runFetch(ctx context.Context, args []string) error {
 				fileName = "movie.nfo"
 			}
 		}
-		nfoPath := filepath.Join(outDir, fileName)
+		nfoPath := fileName
+		if !filepath.IsAbs(nfoPath) {
+			nfoPath = filepath.Join(outDir, fileName)
+		}
 		applyLocalMediaPaths(filepath.Dir(nfoPath), media, res)
 		if err := nfo.WriteFile(nfoPath, media); err != nil {
 			return fmt.Errorf("write nfo: %w", err)
